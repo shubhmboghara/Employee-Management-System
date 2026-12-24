@@ -100,7 +100,7 @@ export default function App() {
   }
   const logout = () =>
     edit({
-      title: "Sign out of Grove?",
+      title: "Sign out of EMS?",
       action: "Sign out",
       reload: false,
       submit: async () => {

@@ -1,8 +1,8 @@
-# Grove Employee Management System
+# Employee Management System (EMS)
 
 TYBCA Semester 6 • Full Stack Development
 
-Grove is a standalone MERN project for Admin and Employee accounts. The frontend uses React 19, Vite, Tailwind v4, Redux Toolkit, React Router, Axios, NProgress, Framer Motion, React Icons and Recharts. Express 5 and Mongoose handle the API. The project adapts Local-Vibe's folder conventions, theme slice, response utilities and service pattern.
+Employee Management System (EMS) is a standalone MERN project for Admin and Employee accounts. The frontend uses React 19, Vite, Tailwind v4, Redux Toolkit, React Router, Axios, NProgress, Framer Motion, React Icons and Recharts. Express 5 and Mongoose handle the API. The project adapts Local-Vibe's folder conventions, theme slice, response utilities and service pattern.
 
 [REST API](API.md) · [Database relationships](DATABASE.md) · [Test guide](TESTING.md)
 
@@ -13,8 +13,8 @@ Install Node.js 24 LTS with npm. Use MongoDB Atlas or MongoDB Community 8 with a
 For Atlas, create a database user, allow your IP address and use a connection string with the database name `ems_demo` before the query string. For a local server, run these commands in separate terminals with MongoDB and mongosh on PATH. Use an unused port or stop any conflicting local service first.
 
 ```sh
-mkdir -p ~/grove-db
-mongod --dbpath ~/grove-db --replSet rs0 --bind_ip 127.0.0.1
+mkdir -p ~/ems-db
+mongod --dbpath ~/ems-db --replSet rs0 --bind_ip 127.0.0.1
 ```
 
 Initialize this new replica set once.

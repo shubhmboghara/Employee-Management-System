@@ -12,7 +12,7 @@ export const Brand = () => (
         <circle cx="16" cy="24" r="3" fill="currentColor" />
       </svg>
     </span>
-    Grove
+    EMS
   </div>
 )
 export default function Sidebar({ links, open, close, logout }) {

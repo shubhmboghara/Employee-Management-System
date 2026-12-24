@@ -12,7 +12,7 @@ export const Brand = () => (
         <circle cx="16" cy="24" r="3" fill="currentColor" />
       </svg>
     </span>
-    Grove
+    EMS
     <span
       style={{
         fontSize: "0.62rem",

@@ -48,7 +48,7 @@ export const slipService = async (body, user, id) => {
     doc.on("end", () => resolve(Buffer.concat(chunks).toString("base64")))
     doc.on("error", reject)
   })
-  doc.fillColor("#006A40").fontSize(24).text("Grove    /    Salary slip").moveDown()
+  doc.fillColor("#006A40").fontSize(24).text("EMS    /    Salary slip").moveDown()
   doc
     .fillColor("#182e29")
     .fontSize(14)

@@ -91,7 +91,7 @@ export const photoService = async (body, user, id, file) => {
   const form = new FormData()
   form.append("file", new Blob([bytes], { type: file.mimetype }), fileName)
   form.append("fileName", fileName)
-  form.append("folder", "/grove")
+  form.append("folder", "/ems")
   form.append("useUniqueFileName", "false")
   form.append("transformation", JSON.stringify({ pre: "w-400,h-400" }))
   const response = await fetch("https://upload.imagekit.io/api/v1/files/upload", {

@@ -24,7 +24,7 @@ export const sendCode = async (user) => {
     { upsert: true },
   )
   const text =
-    "Your Grove " +
+    "Your EMS " +
     (user.verified ? "password reset" : "account activation") +
     " code is " +
     code +
@@ -39,7 +39,7 @@ export const sendCode = async (user) => {
   try {
     await nodemailer
       .createTransport(env.SMTP_URL)
-      .sendMail({ from: env.MAIL_FROM, to: user.email, subject: "Grove • Verify your email", text })
+      .sendMail({ from: env.MAIL_FROM, to: user.email, subject: "EMS • Verify your email", text })
   } catch {
     check(false, "Mail delivery failed. Request a new code after checking SMTP.", 503)
   }

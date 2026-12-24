@@ -34,7 +34,7 @@ export default function Login() {
         <p className="mb-6">
           {note ||
             (login
-              ? "Sign in with your administrator credentials to manage Grove."
+              ? "Sign in with your administrator credentials to manage Employee Management System."
               : "Enter your administrator email to receive a reset code.")}
         </p>
         <Form
