@@ -5,6 +5,7 @@ import cookieOptions from "../utils/cookieOptions.js"
 export const controller = (service, required = "", status = 200, cookieName = "refreshToken") =>
   asyncHandler(async (req, res) => {
     const body = req.body ?? {}
+    check(typeof body === "object" && body !== null && !Array.isArray(body), "Invalid body")
     for (const value of Object.values(body))
       check(["number", "string", "boolean"].includes(typeof value))
     for (const key of required.split(" ").filter(Boolean))
@@ -27,10 +28,9 @@ export const controller = (service, required = "", status = 200, cookieName = "r
     }
     if (["/logout", "/admin/logout", "/employee/logout"].includes(req.path))
       res.clearCookie(cookieName, cookieOptions())
-    if (req.path === "/change-password")
-      res.clearCookie(
-        req.user?.role === "Admin" ? "adminRefreshToken" : "refreshToken",
-        cookieOptions(),
-      )
+    if (req.path === "/change-password") {
+      res.clearCookie("adminRefreshToken", cookieOptions())
+      res.clearCookie("refreshToken", cookieOptions())
+    }
     res.status(status).json(new ApiResponse(status, result ?? null))
   })

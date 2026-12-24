@@ -53,32 +53,38 @@ export default function Tasks({ admin, employees, tasks: rows, today, edit }) {
       </div>
       {board ? (
         <div className="grid md:grid-cols-3 gap-4">
-          {stages.map((status) => (
-            <div key={status} className="space-y-3">
-              <h2>{status}</h2>
-              {rows
-                .filter((r) => r.status === status)
-                .map((r) => (
-                  <section key={r._id} className="panel interactive-card">
+          {stages.map((status) => {
+            const items = rows.filter((r) => r.status === status)
+            return (
+              <section key={status} className="panel space-y-3">
+                <div className="row">
+                  <h2>{status}</h2>
+                  <p>{items.length}</p>
+                </div>
+                {!items.length && <p className="py-4 text-center">No tasks</p>}
+                {items.map((r) => (
+                  <article key={r._id} className="border border-neutral-400/20 rounded-xl p-4 space-y-2 interactive-card">
                     {badge(r.priority)}
                     <h2>{r.title}</h2>
-                    <p>{r.description}</p>
-                    {r.employee.name}
+                    <p className="whitespace-pre-line">{r.description}</p>
+                    <p>{r.employee?.name}</p>
                     <p>{deadline(r)}</p>
-                    {r.remarks}
+                    {r.remarks && <p className="whitespace-pre-line">{r.remarks}</p>}
                     <div className="flex">{actions(r)}</div>
-                  </section>
+                  </article>
                 ))}
-            </div>
-          ))}
+              </section>
+            )
+          })}
         </div>
       ) : (
         <Table
           rows={rows}
+          emptyText="No tasks assigned yet"
           columns={{
             title: null,
             description: null,
-            employee: null,
+            ...(admin ? { employee: null } : {}),
             deadline,
             priority: (r) => badge(r.priority),
             status: (r) => badge(r.status),

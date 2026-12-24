@@ -23,7 +23,7 @@ export default function Reports(props) {
     getReports()
       .then(set)
       .catch((e) => props.notify(e.message))
-  }, [props.employees])
+  }, [])
   const valid =
     from &&
     to &&

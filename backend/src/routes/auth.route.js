@@ -17,5 +17,5 @@ router.post("/employee/logout", verifyJwt, employeeOnly, auth.employeeLogoutCont
 router.post("/employee/refresh-token", auth.employeeRefreshController)
 router.post("/change-password", verifyJwt, auth.changeController)
 router.post("/forgot-password", rateLimit({ windowMs: 600000, limit: 6 }), auth.forgotController)
-router.post("/reset-password", auth.resetController)
+router.post("/reset-password", rateLimit({ windowMs: 600000, limit: 12 }), auth.resetController)
 export default router

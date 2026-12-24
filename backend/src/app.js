@@ -7,14 +7,19 @@ import routes from "./routes/index.js"
 import ApiError from "./utils/ApiError.js"
 const app = express()
 app.disable("x-powered-by")
+if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY === "true" ? 1 : process.env.TRUST_PROXY)
+const origins = (process.env.corsOrigin || "")
+  .split(",")
+  .map((url) => url.trim())
+  .filter(Boolean)
 if (
   process.env.NODE_ENV === "production" &&
   (!process.env.SMTP_URL ||
     !process.env.MAIL_FROM ||
-    !process.env.corsOrigin?.split(",").every((url) => url.startsWith("https://")))
+    !origins.length ||
+    !origins.every((url) => url.startsWith("https://")))
 )
   throw Error("Production requires SMTP, MAIL_FROM and HTTPS origins")
-const origins = process.env.corsOrigin.split(",")
 app.use(
   cors({
     credentials: true,
@@ -25,8 +30,13 @@ app.use(
   }),
 )
 app.use((req, res, next) => {
-  res.set("Cache-Control", "no-store")
-  if (req.method !== "GET" && req.get("X-EMS") !== "1")
+  res.set({
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  })
+  if (!["GET", "HEAD"].includes(req.method) && req.get("X-EMS") !== "1")
     return next(new ApiError(403, "Missing request header"))
   next()
 })
@@ -47,7 +57,7 @@ app.use((error, req, res, next) => {
       : error instanceof ApiError
         ? error.message
         : "Unable to process request"
-  if (status === 500) console.error(error.name, error.code)
+  if (status === 500) console.error(req.method, req.path, error.name, error.code, error.message)
   res.status(status).json({ success: false, statusCode: status, message })
 })
 export default app

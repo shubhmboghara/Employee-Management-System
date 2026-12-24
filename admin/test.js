@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { hours, attendanceRows, officeClosure } from "./src/utils/attendance.js"
 import { reportRows } from "./src/utils/reports.js"
+import { can, ADMIN_PERMISSIONS, DEFAULT_ADMIN_PERMISSIONS } from "./src/utils/rbac.js"
 
 const employee = {
   _id: "1",
@@ -46,3 +47,9 @@ for (const type of ["employees", "departments", "attendance", "salary", "tasks",
   assert.equal(rows("", "", "unmatched").length, 0)
 }
 console.log("PASS working hours, calendar and all six report filters")
+assert.equal(can({ role: "Admin", isSuperAdmin: true, permissions: [] }, "settings"), true)
+assert.equal(can({ role: "Admin", isSuperAdmin: false, permissions: ["leaves"] }, "leaves"), true)
+assert.equal(can({ role: "Admin", isSuperAdmin: false, permissions: ["leaves"] }, "salary"), false)
+assert.equal(can({ role: "Employee", permissions: ADMIN_PERMISSIONS }, "employees"), false)
+assert.equal(DEFAULT_ADMIN_PERMISSIONS.includes("settings"), false)
+console.log("PASS RBAC helper checks")

@@ -71,6 +71,7 @@ export function reportRows(data, type, from, to, department, employee, query) {
   }))
 }
 export function exportCsv(type, rows) {
+  if (!rows.length) return
   const escape = (value) =>
     '"' +
     String(value)

@@ -4,6 +4,15 @@ import { transaction } from "../config/db.js"
 import { check, found } from "../utils/check.js"
 import { employeeById } from "./employee.service.js"
 import { own } from "./attendance.service.js"
+import { hasPermission } from "../middleware/auth.middleware.js"
+const parseAmount = (value, name) => {
+  const num = value === "" || value === undefined ? 0 : Number(value)
+  check(
+    typeof value !== "boolean" && Number.isSafeInteger(num) && num >= 0 && num <= 1e9,
+    "Invalid " + name + " amount",
+  )
+  return num
+}
 export const generateSalaryService = ({
   employee,
   month,
@@ -14,32 +23,44 @@ export const generateSalaryService = ({
   transaction(async () => {
     const { name, employeeId, basicSalary, joiningDate } = await employeeById(employee)
     check(month >= joiningDate.slice(0, 7), "Month precedes joining date")
-    const gross = basicSalary + Number(allowances) + Number(bonus)
-    check(gross >= Number(deductions), "Deductions exceed gross salary")
+    const a = parseAmount(allowances, "allowances")
+    const b = parseAmount(bonus, "bonus")
+    const d = parseAmount(deductions, "deductions")
+    const gross = basicSalary + a + b
+    check(gross >= d, "Deductions exceed gross salary")
     const salary = await Salary.create({
       employee,
       month,
       name,
       employeeId,
       basicSalary,
-      allowances,
-      bonus,
-      deductions,
+      allowances: a,
+      bonus: b,
+      deductions: d,
       gross,
-      net: gross - deductions,
+      net: gross - d,
     })
     await Notification.create({ employee, message: "Salary slip ready for " + month })
     return salary
   })
-export const paidService = async (body, user, id) =>
-  found(
+export const paidService = async (body, user, id) => {
+  const existing = found(await Salary.findById(id))
+  check(existing.status === "Pending", "Salary already paid", 409)
+  return found(
     await Salary.findOneAndUpdate(
       { _id: id, status: "Pending" },
       { status: "Paid", paidAt: new Date() },
       { returnDocument: "after" },
     ),
   )
+}
 export const slipService = async (body, user, id) => {
+  if (user.role === "Admin")
+    check(
+      hasPermission(user, "salary") || hasPermission(user, "reports"),
+      "Permission denied",
+      403,
+    )
   const record = found(await Salary.findOne({ _id: id, ...own(user) }))
   const doc = new PDFDocument({ margin: 54, size: "A4" })
   const chunks = []

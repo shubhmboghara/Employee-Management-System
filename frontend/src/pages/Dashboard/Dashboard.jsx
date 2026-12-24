@@ -24,7 +24,7 @@ const colors = ["#7164ed", "#45bba9", "#ffaf70", "#89afff", "#d395d8", "#929bb0"
 function Clock() {
   const [date, set] = useState(new Date())
   useEffect(() => {
-    const timer = setInterval(() => set(new Date()), 1000)
+    const timer = setInterval(() => set(new Date()), 30000)
     return () => clearInterval(timer)
   }, [])
   return (

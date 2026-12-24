@@ -30,6 +30,7 @@ try {
   await transaction(async () => {
     await User.create({
       role: "Admin",
+      isSuperAdmin: true,
       name: "Avery Shah",
       email: env.ADMIN_EMAIL,
       verified: true,

@@ -21,7 +21,7 @@ export default function Directory(props) {
       <Table
         rows={props[section].map((d) => ({
           ...d,
-          employees: employees.filter((e) => e[key]._id === d._id).length,
+          employees: employees.filter((e) => e[key]?._id === d._id).length,
         }))}
         columns={{ name: null, employees: null }}
         actions={(row) => (

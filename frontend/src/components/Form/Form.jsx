@@ -18,7 +18,7 @@ export function Modal({ title, close, children }) {
     </dialog>
   )
 }
-function Field({ field, value }) {
+function Field({ field, value, skipPasswordPattern }) {
   const [show, set] = useState(false)
   const [key, type, caption, optional] = typeof field === "string" ? field.split(":") : field
   const password = type === "password"
@@ -26,6 +26,7 @@ function Field({ field, value }) {
   return (
     <label className={type === "textarea" ? "col-span-full" : ""}>
       {caption || label(key)}
+      {!optional && <span aria-hidden="true" className="text-red-500 ml-0.5">*</span>}
       {Array.isArray(type) ? (
         <select {...props}>
           <option value="">Select…</option>
@@ -36,7 +37,7 @@ function Field({ field, value }) {
           ))}
         </select>
       ) : type === "textarea" ? (
-        <textarea {...props} />
+        <textarea {...props} maxLength={key === "message" ? 4000 : key === "description" ? 2000 : 500} />
       ) : (
         <span className="relative block">
           <input
@@ -46,14 +47,25 @@ function Field({ field, value }) {
             max={type === "number" ? 1000000000 : undefined}
             maxLength={password ? 72 : 500}
             pattern={
-              {
-                password: "(?=.*[a-zA-Z])(?=.*[0-9]).{8,}",
-                phone: "[6-9][0-9]{9}",
-                pin: "[1-9][0-9]{5}",
-                otp: "[0-9]{6}",
-              }[key]
+              password && skipPasswordPattern
+                ? undefined
+                : {
+                    password: "(?=.*[a-zA-Z])(?=.*[0-9]).{8,}",
+                    confirmPassword: "(?=.*[a-zA-Z])(?=.*[0-9]).{8,}",
+                    phone: "[6-9][0-9]{9}",
+                    pin: "[1-9][0-9]{5}",
+                    otp: "[0-9]{6}",
+                  }[key]
             }
-            title={password ? "At least 8 characters with letters and numbers" : undefined}
+            title={
+              password
+                ? "At least 8 characters with letters and numbers"
+                : key === "phone"
+                  ? "10-digit Indian mobile number starting with 6–9"
+                  : key === "pin"
+                    ? "6-digit PIN code"
+                    : undefined
+            }
           />
           {password && (
             <button
@@ -70,7 +82,15 @@ function Field({ field, value }) {
     </label>
   )
 }
-export default function Form({ fields = [], initial = {}, submit, action = "Save changes" }) {
+export default function Form({
+  fields = [],
+  initial = {},
+  submit,
+  action = "Save changes",
+  skipPasswordPattern = false,
+  validate,
+  children,
+}) {
   const [busy, set] = useState(false),
     [error, fail] = useState("")
   async function save(event) {
@@ -78,7 +98,17 @@ export default function Form({ fields = [], initial = {}, submit, action = "Save
     set(true)
     fail("")
     try {
-      await submit(Object.fromEntries(new FormData(event.currentTarget)))
+      const data = Object.fromEntries(new FormData(event.currentTarget))
+      if (data.password && new TextEncoder().encode(data.password).length > 72 && !skipPasswordPattern)
+        throw Error("Password must be at most 72 UTF-8 bytes")
+      if (data.confirmPassword !== undefined && data.confirmPassword !== data.password)
+        throw Error("Passwords do not match")
+      delete data.confirmPassword
+      if (validate) {
+        const msg = validate(data)
+        if (msg) throw Error(msg)
+      }
+      await submit(data)
     } catch (e) {
       fail(e.message)
     } finally {
@@ -92,8 +122,10 @@ export default function Form({ fields = [], initial = {}, submit, action = "Save
           key={String(field).split(/[:,]/)[0]}
           field={field}
           value={initial[(typeof field === "string" ? field.split(":") : field)[0]]}
+          skipPasswordPattern={skipPasswordPattern}
         />
       ))}
+      {children}
       {error && (
         <p role="alert" className="col-span-full">
           {error}

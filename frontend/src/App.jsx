@@ -21,7 +21,7 @@ import Form, { Modal } from "./components/Form/Form"
 import { refresh } from "./api/apiClient"
 import { auth } from "./api/authApi"
 import { getDashboard } from "./api/dashboardApi"
-import { notifications } from "./api/notificationApi"
+import { notifications, markAllRead } from "./api/notificationApi"
 import { loaded } from "./features/workspaceSlice"
 const Login = lazy(() => import("./components/Login/Login"))
 const Dashboard = lazy(() => import("./pages/Dashboard/Dashboard"))
@@ -35,8 +35,7 @@ const Attendance = lazy(() => import("./pages/Attendance/Attendance"))
 export default function App() {
   const { pathname } = useLocation()
   const dispatch = useDispatch(),
-    { data } = useSelector((s) => s.workspace),
-    theme = useSelector((s) => s.theme.mode)
+    { data } = useSelector((s) => s.workspace)
   const [state, set] = useState("loading"),
     [open, show] = useState(false),
     [compact, collapse] = useState(false),
@@ -47,8 +46,9 @@ export default function App() {
     set("ready")
   }
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark")
-  }, [theme])
+    document.documentElement.classList.remove("dark")
+    localStorage.removeItem("theme")
+  }, [])
   useEffect(() => {
     refresh()
       .then((user) => (user.role === "Employee" ? load() : set("login")))
@@ -56,7 +56,9 @@ export default function App() {
   }, [])
   useEffect(() => {
     if (state !== "ready") return
-    const timer = setInterval(() => load().catch(() => notify("Refresh failed")), 60000)
+    const timer = setInterval(() => {
+      if (!document.hidden) load().catch(() => notify("Refresh failed"))
+    }, 60000)
     return () => clearInterval(timer)
   }, [state])
   useEffect(() => {
@@ -71,7 +73,13 @@ export default function App() {
     )
   if (state === "loading") return <Skeleton full path={pathname} admin={false} />
   if (state === "error")
-    return <button onClick={() => location.reload()}>Workspace unavailable · Retry</button>
+    return (
+      <main className="signin">
+        <button className="primary" onClick={() => location.reload()}>
+          Workspace unavailable · Retry
+        </button>
+      </main>
+    )
   const { user } = data
   const routes = [
     ["/", "Dashboard", FiGrid, Dashboard],
@@ -116,7 +124,13 @@ export default function App() {
         <Navbar
           {...{ title, user, logout }}
           notifications={data.notifications}
-          read={(id) => run(() => notifications.update(id, {})).catch(() => {})}
+          read={(id) =>
+            notifications
+              .update(id, {})
+              .then(load)
+              .catch(() => {})
+          }
+          readAll={() => markAllRead().then(load).catch(() => {})}
           toggle={() => (innerWidth >= 1024 ? collapse(!compact) : show(!open))}
         />
         <motion.main

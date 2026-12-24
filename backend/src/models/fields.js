@@ -24,6 +24,18 @@ export const choice = (...values) => ({
   required: true,
 })
 export const leaveTypes = ["Casual Leave", "Sick Leave", "Paid Leave", "Unpaid Leave"]
+export const adminPermissions = [
+  "employees",
+  "directory",
+  "attendance",
+  "leaves",
+  "salary",
+  "tasks",
+  "notices",
+  "reports",
+  "settings",
+]
+export const defaultAdminPermissions = adminPermissions.filter((p) => p !== "settings")
 export const statuses = [
   "Present",
   "Absent",

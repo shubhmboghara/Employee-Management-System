@@ -1,11 +1,11 @@
-import { model, employee, text, date, money, choice, leaveTypes } from "./fields.js"
+import { model, employee, text, date, choice, leaveTypes } from "./fields.js"
 export const Leave = model("Leave", {
   employee,
   type: choice(...leaveTypes),
   start: date,
   end: date,
-  days: money,
+  days: { type: Number, min: 1, max: 366, required: true, validate: Number.isSafeInteger },
   reason: text,
   status: choice("Pending", "Approved", "Rejected", "Cancelled"),
-  feedback: String,
+  feedback: { type: String, trim: true, maxLength: 500 },
 })

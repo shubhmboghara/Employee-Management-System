@@ -9,8 +9,11 @@ import {
   Notification,
   Department,
   Designation,
+  User,
 } from "../models/index.js"
-import { office, getAllEmployeesService } from "./employee.service.js"
+import { adminPermissions } from "../models/fields.js"
+import { hasPermission } from "../middleware/auth.middleware.js"
+import { office, getAllEmployeesService, getAdminsService } from "./employee.service.js"
 import { today } from "../utils/date.js"
 import { listRecords } from "./attendance.service.js"
 export const collections = {
@@ -20,8 +23,15 @@ export const collections = {
   balances: LeaveBalance,
   attendance: Attendance,
 }
+const employeeSummary = () =>
+  User.find({ role: "Employee" })
+    .select("name employeeId department designation active image joiningDate")
+    .populate("department designation")
+    .sort({ createdAt: -1 })
+    .lean()
 export const getDashboardService = async (body, user) => {
   const admin = user.role === "Admin"
+  const can = (permission) => hasPermission(user, permission)
   const data = {
     user: await user.populate("department designation"),
     today: today(),
@@ -31,10 +41,30 @@ export const getDashboardService = async (body, user) => {
     notifications: await Notification.find({ employee: user.id }).sort({ createdAt: -1 }),
   }
   if (admin) {
-    data.employees = await getAllEmployeesService()
-    data.departments = await Department.find().sort("name")
-    data.designations = await Designation.find().sort("name")
+    data.permissionOptions = adminPermissions
+    const fullEmployees = can("employees")
+    const needEmployees = [
+      "employees",
+      "attendance",
+      "leaves",
+      "salary",
+      "tasks",
+      "reports",
+    ].some(can)
+    const needDirectory = ["directory", "employees", "attendance", "reports"].some(can)
+    data.employees = fullEmployees
+      ? await getAllEmployeesService()
+      : needEmployees
+        ? await employeeSummary()
+        : []
+    data.departments = needDirectory ? await Department.find().sort("name") : []
+    data.designations = needDirectory ? await Designation.find().sort("name") : []
   }
-  for (const [key, Model] of Object.entries(collections)) data[key] = await listRecords(Model, user)
+  if (admin && user.isSuperAdmin) data.admins = await getAdminsService()
+  for (const [key, Model] of Object.entries(collections)) {
+    const perm = key === "balances" ? "leaves" : key
+    const allowed = !admin || can(perm) || (key !== "balances" && can("reports"))
+    data[key] = allowed ? await listRecords(Model, user) : []
+  }
   return data
 }

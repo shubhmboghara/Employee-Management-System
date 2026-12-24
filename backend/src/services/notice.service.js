@@ -32,5 +32,7 @@ export const readService = async (body, user, id) =>
       { returnDocument: "after" },
     ),
   )
+export const readAllService = (body, user) =>
+  Notification.updateMany({ employee: user.id, read: false }, { read: true })
 export const listNotifications = (body, user) =>
   Notification.find({ employee: user.id }).sort({ createdAt: -1 })

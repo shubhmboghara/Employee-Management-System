@@ -3,6 +3,7 @@ import { transaction } from "../config/db.js"
 import { check, found, pick } from "../utils/check.js"
 import { clock, today, validDate, shift, hours } from "../utils/date.js"
 import { office, employeeById } from "./employee.service.js"
+import { hasPermission } from "../middleware/auth.middleware.js"
 export const own = (user) => (user.role === "Admin" ? {} : { employee: user.id })
 export const listRecords = (Model, user) =>
   Model.find(own(user))
@@ -22,6 +23,9 @@ export const checkInService = (body, user) =>
         !(await Holiday.exists({ date })),
       "Office closed",
     )
+    const existing = await Attendance.findOne({ employee: user.id, date })
+    check(!existing?.leave && existing?.status !== "On Leave", "You are on approved leave today", 409)
+    check(!existing, "Already checked in today", 409)
     return Attendance.create({
       employee: user.id,
       date,
@@ -33,10 +37,9 @@ export const checkOutService = async (body, user) => {
   onDuty(user)
   const entry = await Attendance.findOne({
     employee: user.id,
-    date: today(),
-    checkIn: { $ne: null },
+    checkIn: { $gte: new Date(Date.now() - 86400000) },
     checkOut: null,
-  })
+  }).sort({ checkIn: -1 })
   check(entry, "No open check-in", 409)
   const checkOut = new Date(),
     settings = await office()
@@ -65,6 +68,8 @@ export const correctService = async ({ employee, date, status, reason, startTime
       [startTime, endTime].every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) && startTime < endTime,
       "Provide valid in and out times",
     )
+  const existing = await Attendance.findOne({ employee, date })
+  check(!existing?.leave && existing?.status !== "On Leave", "Approved leave takes precedence", 409)
   const stamp = (time) => (working ? new Date(date + "T" + time + ":00+05:30") : null)
   return Attendance.findOneAndUpdate(
     { employee, date, leave: null },
@@ -98,8 +103,10 @@ export const decideService = ({ status, feedback }, user, id) =>
   transaction(async () => {
     const admin = user.role === "Admin"
     check(
-      admin ? ["Approved", "Rejected"].includes(status) : status === "Cancelled",
-      "Not permitted",
+      admin
+        ? hasPermission(user, "leaves") && ["Approved", "Rejected"].includes(status)
+        : status === "Cancelled",
+      admin && !hasPermission(user, "leaves") ? "Permission denied" : "Not permitted",
       403,
     )
     if (status === "Rejected")

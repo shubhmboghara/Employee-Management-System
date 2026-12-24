@@ -9,13 +9,14 @@ export const applyLeave = (edit) =>
       "end:date",
       "reason:textarea",
     ],
+    validate: (data) => (data.end < data.start ? "End date must be on or after start date" : ""),
     action: "Submit request",
     submit: leaves.create,
   })
 export default function Leaves({ admin, edit, leaves: rows, balances: remaining }) {
   function decide(row, status) {
     edit({
-      title: status + " · " + row.employee.name,
+      title: status + " · " + (row.employee?.name || "Employee"),
       fields: status === "Rejected" ? ["feedback:textarea:Reason"] : [],
       action: "Confirm",
       submit: (data) => leaves.update(row._id, { status, ...data }),
@@ -33,11 +34,12 @@ export default function Leaves({ admin, edit, leaves: rows, balances: remaining 
       </div>
       <Table
         rows={rows}
+        emptyText="No leave requests yet"
         columns={{
           ...(admin ? { employee: null } : {}),
           type: null,
-          start: null,
-          end: null,
+          start: (r) => <span className="whitespace-nowrap">{r.start}</span>,
+          end: (r) => <span className="whitespace-nowrap">{r.end}</span>,
           days: null,
           status: (r) => badge(r.status),
           reason: null,
@@ -58,7 +60,8 @@ export default function Leaves({ admin, edit, leaves: rows, balances: remaining 
       <h2>Remaining days</h2>
       <Table
         rows={remaining}
-        columns={{ employee: null, casual: null, sick: null, paid: null }}
+        hideSearch={!admin}
+        columns={{ ...(admin ? { employee: null } : {}), casual: null, sick: null, paid: null }}
         actions={
           admin
             ? (r) => (

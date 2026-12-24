@@ -16,6 +16,12 @@ export function Punch(props) {
       <div>
         <p>Today · {entry?.status || closure || "Not checked in"}</p>
         <h2>{hours(entry)} hours</h2>
+        {entry?.checkIn && (
+          <p>
+            In: {time(entry.checkIn)}
+            {entry.checkOut ? " · Out: " + time(entry.checkOut) : " · Open shift"}
+          </p>
+        )}
       </div>
       <button
         className="primary"
@@ -130,9 +136,12 @@ export default function Attendance(props) {
         </section>
       )}
       <Table
-        rows={rows.filter((r) => !date || r.date === date)}
+        rows={rows.filter(
+          (r) =>
+            (date ? r.date === date : r.date <= today || r.status === "On Leave" || r.status === "Holiday"),
+        )}
         columns={{
-          date: null,
+          date: (r) => <span className="whitespace-nowrap">{r.date}</span>,
           ...(admin ? { employee: null } : {}),
           status: (r) => badge(r.status),
           checkIn: (r) => time(r.checkIn),

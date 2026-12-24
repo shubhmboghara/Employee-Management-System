@@ -2,15 +2,13 @@
 @import "@fontsource-variable/dm-sans/index.css";
 @import "./layout.css";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 @layer base {
   * {
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-white dark:bg-[#10121c] text-[#191d31] dark:text-white antialiased;
-    color-scheme: inherit;
+    @apply bg-white text-[#191d31] antialiased;
+    color-scheme: light;
     overflow-x: hidden;
   }
 }

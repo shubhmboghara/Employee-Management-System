@@ -17,7 +17,9 @@ export const refresh = () => {
       .then(({ data }) => {
         if (accountId && accountId !== data.data.user._id) {
           location.replace("/")
-          throw Error("Account changed")
+          const changed = Error("Account changed")
+          changed.accountChanged = true
+          throw changed
         }
         accountId = data.data.user._id
         accessToken = data.data.accessToken
@@ -29,7 +31,12 @@ export const refresh = () => {
 export const apiRequest = async (url, method = "GET", data) => {
   NProgress.start()
   const send = () =>
-    client({ url, method, data, headers: { Authorization: "Bearer " + accessToken } })
+    client({
+      url,
+      method,
+      data,
+      headers: accessToken ? { Authorization: "Bearer " + accessToken } : {},
+    })
   try {
     let response
     try {
@@ -38,14 +45,18 @@ export const apiRequest = async (url, method = "GET", data) => {
       if (error.response?.status !== 401 || url === "/auth/admin/login") throw error
       try {
         await refresh()
-      } catch {
-        location.replace("/login")
+      } catch (refreshError) {
+        if (!refreshError?.accountChanged) location.replace("/login")
         throw error
       }
       response = await send()
     }
     const result = response.data.data
     if (result?.accessToken) accessToken = result.accessToken
+    if (url.endsWith("/logout")) {
+      accessToken = undefined
+      accountId = undefined
+    }
     return result
   } catch (error) {
     throw Error(parseErrorMessage(error))

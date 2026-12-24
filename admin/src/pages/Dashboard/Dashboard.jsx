@@ -21,11 +21,12 @@ import { employeeForm } from "../Employees/Employees"
 import { applyLeave } from "../Leaves/Leaves"
 import { Punch } from "../Attendance/Attendance"
 import { downloadSlip } from "../../api/salaryApi"
+import { can } from "../../utils/rbac"
 const colors = ["#7164ed", "#45bba9", "#ffaf70", "#89afff", "#d395d8", "#929bb0"]
 function Clock() {
   const [date, set] = useState(new Date())
   useEffect(() => {
-    const timer = setInterval(() => set(new Date()), 1000)
+    const timer = setInterval(() => set(new Date()), 30000)
     return () => clearInterval(timer)
   }, [])
   return (
@@ -62,9 +63,11 @@ function List({ title, to, rows, render }) {
     <section className="panel">
       <div className="row mb-3">
         <h2>{title}</h2>
-        <Link to={to} aria-label={"View " + title}>
-          <FiArrowUpRight />
-        </Link>
+        {to && (
+          <Link to={to} aria-label={"View " + title}>
+            <FiArrowUpRight />
+          </Link>
+        )}
       </div>
       {!rows.length && <p>Nothing here yet</p>}
       {rows.slice(0, 4).map((r, i) => (
@@ -237,10 +240,16 @@ export default function Dashboard(props) {
   } = props
   const { weekly, distribution, monthly, stages, pending, current } = summary(props)
   const recent = [...salary].sort((a, b) => b.month.localeCompare(a.month))[0]
+  const canEmp = can(user, "employees")
+  const canAtt = can(user, "attendance")
+  const canLeave = can(user, "leaves")
+  const canSal = can(user, "salary")
+  const canTask = can(user, "tasks")
+  const canNotice = can(user, "notices")
   const upcoming = (
     <List
       title="Upcoming holidays"
-      to="/holidays"
+      to={!admin || canNotice ? "/holidays" : ""}
       rows={holidays.filter((h) => h.date >= today)}
       render={(r) => (
         <>
@@ -250,9 +259,13 @@ export default function Dashboard(props) {
       )}
     />
   )
-  const activities = [...tasks, ...salary, ...props.leaves, ...announcements, ...employees].sort(
-    (a, b) => b.updatedAt.localeCompare(a.updatedAt),
-  )
+  const activities = [
+    ...(canTask ? tasks : []),
+    ...(canSal ? salary : []),
+    ...(canLeave ? props.leaves : []),
+    ...(canNotice ? announcements : []),
+    ...(canEmp ? employees : []),
+  ].sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))
   const month = admin ? [] : attendanceRows(props, today.slice(0, 7) + "-01", today)
   return (
     <>
@@ -262,109 +275,131 @@ export default function Dashboard(props) {
           <Clock />
         </div>
         {admin ? (
-          <button className="primary" onClick={() => employeeForm(props)}>
-            <FiPlus /> Add employee
-          </button>
+          canEmp && (
+            <button className="primary" onClick={() => employeeForm(props)}>
+              <FiPlus /> Add employee
+            </button>
+          )
         ) : (
           <div>
-            {user.employeeId} · {user.designation.name} · {user.department.name}
+            {user.employeeId} · {user.designation?.name} · {user.department?.name}
           </div>
         )}
       </section>
       {admin ? (
         <>
           <div className="metrics">
-            <Metric
-              title="Employees"
-              Icon={FiUsers}
-              value={employees.length}
-              caption={
-                employees.filter((e) => e.active).length +
-                " active · " +
-                departments.length +
-                " departments"
-              }
-              to="/employees"
-            />
-            <Metric
-              title="Present today"
-              Icon={FiClock}
-              value={current.Present}
-              caption={current.Absent + " absent · " + current.Leave + " on leave"}
-              to="/attendance"
-            />
-            <Metric
-              title="Leave requests"
-              Icon={FiCalendar}
-              value={pending.length}
-              caption="Awaiting approval"
-              to="/leaves"
-            />
-            <Metric
-              title="Pending tasks"
-              Icon={FiCheckSquare}
-              value={stages[0].value}
-              caption={stages[2].value + " completed"}
-              to="/tasks"
-            />
+            {canEmp && (
+              <Metric
+                title="Employees"
+                Icon={FiUsers}
+                value={employees.length}
+                caption={
+                  employees.filter((e) => e.active).length +
+                  " active · " +
+                  departments.length +
+                  " departments"
+                }
+                to="/employees"
+              />
+            )}
+            {canAtt && (
+              <Metric
+                title="Present today"
+                Icon={FiClock}
+                value={current.Present}
+                caption={current.Absent + " absent · " + current.Leave + " on leave"}
+                to="/attendance"
+              />
+            )}
+            {canLeave && (
+              <Metric
+                title="Leave requests"
+                Icon={FiCalendar}
+                value={pending.length}
+                caption="Awaiting approval"
+                to="/leaves"
+              />
+            )}
+            {canTask && (
+              <Metric
+                title="Pending tasks"
+                Icon={FiCheckSquare}
+                value={stages[0].value}
+                caption={stages[2].value + " completed"}
+                to="/tasks"
+              />
+            )}
           </div>
-          <div className="charts">
-            <Trends weekly={weekly} />
-            <Ring title="Team distribution" data={distribution} />
-          </div>
-          <div className="charts">
-            <Trends monthly={monthly} />
-            <Breakdown title="Task status" data={stages} />
-          </div>
+          {(canAtt || canEmp || can(user, "directory")) && (
+            <div className="charts">
+              {canAtt && <Trends weekly={weekly} />}
+              {(canEmp || can(user, "directory")) && (
+                <Ring title="Team distribution" data={distribution} />
+              )}
+            </div>
+          )}
+          {(canSal || canTask) && (
+            <div className="charts">
+              {canSal && <Trends monthly={monthly} />}
+              {canTask && <Breakdown title="Task status" data={stages} />}
+            </div>
+          )}
           <div className="pairs">
-            <List
-              title="Recent employees"
-              to="/employees"
-              rows={employees}
-              render={(r) => (
-                <>
-                  {person(r)}
-                  <p>{r.department.name}</p>
-                </>
-              )}
-            />
-            <List
-              title="Pending leave requests"
-              to="/leaves"
-              rows={pending}
-              render={(r) => (
-                <>
-                  {person(r.employee)}
-                  <p>
-                    {r.type} · {r.days}d
-                  </p>
-                </>
-              )}
-            />
+            {canEmp && (
+              <List
+                title="Recent employees"
+                to="/employees"
+                rows={employees}
+                render={(r) => (
+                  <>
+                    {person(r)}
+                    <p>{r.department?.name}</p>
+                  </>
+                )}
+              />
+            )}
+            {canLeave && (
+              <List
+                title="Pending leave requests"
+                to="/leaves"
+                rows={pending}
+                render={(r) => (
+                  <>
+                    {person(r.employee)}
+                    <p>
+                      {r.type} · {r.days}d
+                    </p>
+                  </>
+                )}
+              />
+            )}
             {upcoming}
-            <List
-              title="Recent activity"
-              to="/announcements"
-              rows={activities}
-              render={(r) => (
-                <Link
-                  to={
-                    r.deadline
-                      ? "/tasks"
-                      : r.type
-                        ? "/leaves"
-                        : r.month
-                          ? "/salary"
-                          : r.employeeId
-                            ? "/employees"
-                            : "/announcements"
-                  }
-                >
-                  {r.title || r.type || (r.month ? "Salary · " : "Employee · ") + r.name}
-                  <p>{r.status || (r.employeeId ? "Updated" : "Published")}</p>
-                </Link>
-              )}
-            />
+            {activities.length > 0 && (
+              <List
+                title="Recent activity"
+                to={canNotice ? "/announcements" : "/"}
+                rows={activities}
+                render={(r) => (
+                  <Link
+                    to={
+                      r.deadline
+                        ? "/tasks"
+                        : r.type
+                          ? "/leaves"
+                          : r.month
+                            ? "/salary"
+                            : r.employeeId
+                              ? "/employees"
+                              : "/announcements"
+                    }
+                  >
+                    {r.title || r.type || (r.month ? "Salary · " : "Employee · ") + r.name}
+                    <p>{r.status || (r.employeeId ? "Updated" : "Published")}</p>
+                  </Link>
+                )}
+              />
+            )}
           </div>
         </>
       ) : (

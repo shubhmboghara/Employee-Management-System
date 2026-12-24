@@ -57,6 +57,11 @@ export default function Attendance(props) {
         "endTime:time:Check out:optional",
         "reason:textarea",
       ],
+      validate: (data) => {
+        if (!["Present", "Late", "Half Day"].includes(data.status)) return ""
+        if (!data.startTime || !data.endTime) return "Check-in and check-out times are required"
+        return data.startTime < data.endTime ? "" : "Check-out time must follow check-in time"
+      },
       initial: row
         ? {
             ...row,
@@ -130,9 +135,12 @@ export default function Attendance(props) {
         </section>
       )}
       <Table
-        rows={rows.filter((r) => !date || r.date === date)}
+        rows={rows.filter(
+          (r) =>
+            date ? r.date === date : r.date <= today || r.status === "On Leave" || r.status === "Holiday",
+        )}
         columns={{
-          date: null,
+          date: (r) => <span className="whitespace-nowrap">{r.date}</span>,
           ...(admin ? { employee: null } : {}),
           status: (r) => badge(r.status),
           checkIn: (r) => time(r.checkIn),

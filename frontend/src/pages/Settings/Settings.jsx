@@ -11,6 +11,7 @@ export default function Settings() {
           fields={[
             "currentPassword:password",
             "password:password:New password (8+ characters with letters and numbers)",
+            "confirmPassword:password:Confirm new password",
           ]}
           action="Change & sign out"
           submit={async (data) => {

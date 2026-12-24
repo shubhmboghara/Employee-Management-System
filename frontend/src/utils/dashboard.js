@@ -23,7 +23,7 @@ export function summary(props) {
   const monthly = Array.from({ length: 6 }, (_, i) => {
     const month = monthAt(today, 5 - i)
     return {
-      name: new Date(month + "-01").toLocaleDateString("en-US", { month: "short" }),
+      name: new Date(month + "-01").toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }),
       Payroll: salary.filter((r) => r.month === month).reduce((sum, r) => sum + r.net, 0),
     }
   })

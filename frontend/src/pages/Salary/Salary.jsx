@@ -1,6 +1,16 @@
+import { useState } from "react"
 import { salaries, downloadSlip } from "../../api/salaryApi"
-import Table, { inr, badge } from "../../components/Table/Table"
+import Table, { inr, badge, formatDate } from "../../components/Table/Table"
 export default function Salary({ admin, employees, salary, edit, notify }) {
+  const [downloading, setDownloading] = useState("")
+  async function slip(row) {
+    setDownloading(row._id)
+    try {
+      await downloadSlip(row, notify)
+    } finally {
+      setDownloading("")
+    }
+  }
   function generate() {
     edit({
       title: "Generate salary",
@@ -27,9 +37,10 @@ export default function Salary({ admin, employees, salary, edit, notify }) {
       )}
       <Table
         rows={salary}
+        emptyText="No salary records yet"
         columns={{
-          month: null,
-          name: null,
+          month: (r) => <span className="whitespace-nowrap">{r.month}</span>,
+          ...(admin ? { name: null } : {}),
           ...Object.fromEntries(
             ["basicSalary", "allowances", "bonus", "gross", "deductions", "net"].map((k) => [
               k,
@@ -37,12 +48,14 @@ export default function Salary({ admin, employees, salary, edit, notify }) {
             ]),
           ),
           status: (r) => badge(r.status),
-          paidAt: (r) => (r.paidAt ? new Date(r.paidAt).toLocaleDateString("en-IN") : "—"),
+          paidAt: (r) => (r.paidAt ? formatDate(r.paidAt) : "—"),
         }}
         actions={(row) => (
           <>
-            <button onClick={() => downloadSlip(row, notify)}>PDF slip</button>
-            {admin && !row.paidAt && (
+            <button disabled={downloading === row._id} onClick={() => slip(row)}>
+              {downloading === row._id ? "Downloading…" : "PDF slip"}
+            </button>
+            {admin && row.status !== "Paid" && (
               <button
                 onClick={() =>
                   edit({

@@ -1,16 +1,18 @@
 import { useState } from "react"
-import { employees as api, uploadPhoto } from "../../api/employeeApi"
+import { employees as api, promoteEmployee, resendInvite, uploadPhoto } from "../../api/employeeApi"
 import Table, { Details, badge, person } from "../../components/Table/Table"
+import { PermissionPicker } from "../Admins/Admins"
+import { DEFAULT_ADMIN_PERMISSIONS } from "../../utils/rbac"
 export const personal = [
-  "phone:tel",
-  ["gender", ["Female", "Male", "Other"]],
-  "birthDate:date",
-  "address",
-  "city",
-  "state",
-  "pin",
+  "phone:tel:Phone:optional",
+  ["gender", ["Female", "Male", "Other"], "Gender", "optional"],
+  "birthDate:date:Birth Date:optional",
+  "address:text:Address:optional",
+  "city:text:City:optional",
+  "state:text:State:optional",
+  "pin:text:Pin:optional",
 ]
-export function Photo({ id, run }) {
+export function Photo({ id, run, notify }) {
   return (
     <label className="photo">
       Upload photo
@@ -20,12 +22,13 @@ export function Photo({ id, run }) {
         accept="image/jpeg,image/png"
         onChange={(e) => {
           const file = e.target.files[0]
+          e.target.value = ""
           if (!file) return
           if (file.size > 2097152 || !["image/jpeg", "image/png"].includes(file.type))
-            return alert("Choose a JPEG or PNG up to 2 MB")
+            return notify("Choose a JPEG or PNG up to 2 MB")
           const data = new FormData()
           data.append("photo", file)
-          run(() => uploadPhoto(id, data)).catch((e) => alert(e.message))
+          run(() => uploadPhoto(id, data), "Photo updated").catch(() => {})
         }}
       />
     </label>
@@ -50,7 +53,7 @@ export function employeeForm({ edit, departments, designations }, row) {
   })
 }
 export default function Employees(props) {
-  const { employees, departments, edit, run } = props
+  const { user, employees, departments, edit, run, notify } = props
   const [dept, set] = useState(""),
     [status, filter] = useState("")
   return (
@@ -59,7 +62,9 @@ export default function Employees(props) {
         <select aria-label="Department" onChange={(e) => set(e.target.value)}>
           <option value="">All departments</option>
           {departments.map((d) => (
-            <option key={d._id}>{d.name}</option>
+            <option key={d._id} value={d._id}>
+              {d.name}
+            </option>
           ))}
         </select>
         <select aria-label="Status" onChange={(e) => filter(e.target.value)}>
@@ -74,9 +79,10 @@ export default function Employees(props) {
       <Table
         rows={employees.filter(
           (e) =>
-            (!dept || e.department.name === dept) &&
+            (!dept || e.department?._id === dept) &&
             (!status || e.active === (status === "Active")),
         )}
+        emptyText="No employees yet"
         columns={{
           name: person,
           department: null,
@@ -91,7 +97,7 @@ export default function Employees(props) {
                   title: row.name,
                   content: (
                     <>
-                      <Photo id={row._id} run={run} />
+                      <Photo id={row._id} run={run} notify={notify} />
                       <Details record={row} />
                     </>
                   ),
@@ -101,6 +107,38 @@ export default function Employees(props) {
               View
             </button>
             <button onClick={() => employeeForm(props, row)}>Edit</button>
+            {row.active && !row.verified && (
+              <button
+                onClick={() =>
+                  run(() => resendInvite(row._id), "Activation code sent").catch(() => {})
+                }
+              >
+                Resend code
+              </button>
+            )}
+            {user?.isSuperAdmin && row.active && row.verified && (
+              <button
+                onClick={() =>
+                  edit({
+                    title: "Make " + row.name + " an Admin",
+                    content: (
+                      <PermissionPicker
+                        initial={DEFAULT_ADMIN_PERMISSIONS}
+                        action="Make Admin"
+                        onSave={(perms) =>
+                          run(
+                            () => promoteEmployee(row._id, perms),
+                            row.name + " is now an Admin",
+                          )
+                        }
+                      />
+                    ),
+                  })
+                }
+              >
+                Make Admin
+              </button>
+            )}
             <button
               onClick={() =>
                 edit({

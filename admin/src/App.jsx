@@ -16,6 +16,7 @@ import {
   FiSun,
   FiBarChart2,
   FiSettings,
+  FiShield,
 } from "react-icons/fi"
 import Sidebar from "./components/Sidebar/Sidebar"
 import Navbar from "./components/Navbar/Navbar"
@@ -24,8 +25,9 @@ import Form, { Modal } from "./components/Form/Form"
 import { refresh } from "./api/apiClient"
 import { auth } from "./api/authApi"
 import { getDashboard } from "./api/dashboardApi"
-import { notifications } from "./api/notificationApi"
+import { notifications, markAllRead } from "./api/notificationApi"
 import { loaded } from "./features/workspaceSlice"
+import { can } from "./utils/rbac"
 const Login = lazy(() => import("./components/Login/Login"))
 const Dashboard = lazy(() => import("./pages/Dashboard/Dashboard"))
 const Reports = lazy(() => import("./pages/Reports/Reports"))
@@ -37,11 +39,11 @@ const Notices = lazy(() => import("./pages/Notices/Notices"))
 const Leaves = lazy(() => import("./pages/Leaves/Leaves"))
 const Attendance = lazy(() => import("./pages/Attendance/Attendance"))
 const Employees = lazy(() => import("./pages/Employees/Employees"))
+const Admins = lazy(() => import("./pages/Admins/Admins"))
 export default function App() {
   const { pathname } = useLocation()
   const dispatch = useDispatch(),
-    { data } = useSelector((s) => s.workspace),
-    theme = useSelector((s) => s.theme.mode)
+    { data } = useSelector((s) => s.workspace)
   const [state, set] = useState("loading"),
     [open, show] = useState(false),
     [compact, collapse] = useState(false),
@@ -52,8 +54,9 @@ export default function App() {
     set("ready")
   }
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark")
-  }, [theme])
+    document.documentElement.classList.remove("dark")
+    localStorage.removeItem("theme")
+  }, [])
   useEffect(() => {
     refresh()
       .then((user) => (user.role === "Admin" ? load() : set("login")))
@@ -61,7 +64,9 @@ export default function App() {
   }, [])
   useEffect(() => {
     if (state !== "ready") return
-    const timer = setInterval(() => load().catch(() => notify("Refresh failed")), 60000)
+    const timer = setInterval(() => {
+      if (!document.hidden) load().catch(() => notify("Refresh failed"))
+    }, 60000)
     return () => clearInterval(timer)
   }, [state])
   useEffect(() => {
@@ -76,22 +81,29 @@ export default function App() {
     )
   if (state === "loading") return <Skeleton full path={pathname} admin />
   if (state === "error")
-    return <button onClick={() => location.reload()}>Admin console unavailable · Retry</button>
+    return (
+      <main className="signin">
+        <button className="primary" onClick={() => location.reload()}>
+          Admin console unavailable · Retry
+        </button>
+      </main>
+    )
   const { user } = data
   const routes = [
     ["/", "Dashboard", FiGrid, Dashboard],
-    ["/employees", "Employees", FiUsers, Employees],
-    ["/departments", "Departments", FiBriefcase, Directory],
-    ["/designations", "Designations", FiAward, Directory],
-    ["/attendance", "Attendance", FiClock, Attendance],
-    ["/leaves", "Leave Management", FiCalendar, Leaves],
-    ["/salary", "Salary Management", FiCreditCard, Salary],
-    ["/tasks", "Tasks", FiCheckSquare, Tasks],
-    ["/announcements", "Announcements", FiRadio, Notices],
-    ["/holidays", "Holidays", FiSun, Notices],
-    ["/reports", "Reports", FiBarChart2, Reports],
+    ["/employees", "Employees", FiUsers, Employees, "employees"],
+    ...(user.isSuperAdmin ? [["/admins", "Admins", FiShield, Admins]] : []),
+    ["/departments", "Departments", FiBriefcase, Directory, "directory"],
+    ["/designations", "Designations", FiAward, Directory, "directory"],
+    ["/attendance", "Attendance", FiClock, Attendance, "attendance"],
+    ["/leaves", "Leave Management", FiCalendar, Leaves, "leaves"],
+    ["/salary", "Salary Management", FiCreditCard, Salary, "salary"],
+    ["/tasks", "Tasks", FiCheckSquare, Tasks, "tasks"],
+    ["/announcements", "Announcements", FiRadio, Notices, "notices"],
+    ["/holidays", "Holidays", FiSun, Notices, "notices"],
+    ["/reports", "Reports", FiBarChart2, Reports, "reports"],
     ["/settings", "Settings", FiSettings, Settings],
-  ]
+  ].filter((r) => can(user, r[4]))
   const links = routes
   const title = routes.find((r) => r[0] === pathname)?.[1]
   const close = () => edit(null)
@@ -124,7 +136,13 @@ export default function App() {
         <Navbar
           {...{ title, user, logout }}
           notifications={data.notifications}
-          read={(id) => run(() => notifications.update(id, {})).catch(() => {})}
+          read={(id) =>
+            notifications
+              .update(id, {})
+              .then(load)
+              .catch(() => {})
+          }
+          readAll={() => markAllRead().then(load).catch(() => {})}
           toggle={() => (innerWidth >= 1024 ? collapse(!compact) : show(!open))}
         />
         <motion.main

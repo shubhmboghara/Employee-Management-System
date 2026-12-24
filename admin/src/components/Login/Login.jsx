@@ -21,6 +21,10 @@ export default function Login() {
         : "If the account is active, a six-digit code will arrive shortly.",
     )
   }
+  const switchMode = (next) => {
+    message("")
+    set(next)
+  }
   return (
     <main className="signin">
       <motion.section
@@ -39,6 +43,7 @@ export default function Login() {
         </p>
         <Form
           key={mode}
+          skipPasswordPattern={login}
           initial={{ email }}
           fields={[
             "email:email:Admin email",
@@ -54,9 +59,9 @@ export default function Login() {
           submit={submit}
         />
         <div className="flex flex-wrap mt-4 justify-center">
-          {!login && <button onClick={() => set("login")}>Sign in</button>}
+          {!login && <button onClick={() => switchMode("login")}>Sign in</button>}
           {(login || reset) && (
-            <button onClick={() => set("forgot-password")}>
+            <button onClick={() => switchMode("forgot-password")}>
               {login ? "Forgot password?" : "Resend code"}
             </button>
           )}

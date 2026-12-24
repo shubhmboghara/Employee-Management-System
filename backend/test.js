@@ -51,6 +51,7 @@ try {
   await User.create({
     name: "Manager",
     role: "Admin",
+    isSuperAdmin: true,
     email: "admin@example.test",
     password: hash,
     verified: true,
@@ -82,6 +83,8 @@ try {
   const weeklyOff = String((new Date(day).getUTCDay() + 1) % 7)
   const schedule = { startTime: "09:00", endTime: "18:00", weeklyOff }
   await call(admin, "/settings", "PATCH", { ...schedule, endTime: "08:00" }, 400)
+  await call(admin, "/settings", "PATCH", { ...schedule, weeklyOff: "0,0" }, 400)
+  await call(admin, "/settings", "PATCH", { ...schedule, weeklyOff: "0,1,2,3,4,5,6" }, 400)
   assert.equal((await call(admin, "/settings", "PATCH", schedule)).startTime, "09:00")
   const extra = await call(admin, "/departments", "POST", { name: "Temporary" }, 201)
   await call(admin, "/departments/" + extra._id, "PATCH", { name: "Archived" })
@@ -133,11 +136,13 @@ try {
   const profile = await call(token, "/profile", "PATCH", {
     basicSalary: 1,
     role: "Admin",
+    isSuperAdmin: true,
     name: "Changed",
     active: false,
   })
   assert.equal(profile.basicSalary, 30000)
   assert.equal(profile.role, "Employee")
+  assert.equal(profile.isSuperAdmin, false)
   await call(admin, "/designations/" + designation, "DELETE", undefined, 409)
   const holiday = await call(admin, "/holidays", "POST", { date: day, title: "Company day" }, 201)
   await call(token, "/attendance/check-in", "POST", {}, 400)
@@ -204,13 +209,16 @@ try {
     201,
   )
   await call(token, "/leaves/" + cancel._id, "PATCH", { status: "Cancelled" })
+  await call(admin, "/balances/" + employee, "PATCH", { casual: 999999, sick: 6, paid: 10 }, 400)
   await call(admin, "/balances/" + employee, "PATCH", { casual: 7, sick: 6, paid: 10 })
   assert.equal((await call(token, "/balances"))[0].paid, 10)
   const pay = { employee, month: day.slice(0, 7), allowances: 2300, bonus: 1000, deductions: 800 }
+  await call(admin, "/salary", "POST", { ...pay, allowances: "NaN" }, 400)
   const salary = await call(admin, "/salary", "POST", pay, 201)
   assert.equal(salary.net, 32500)
   await call(admin, "/salary", "POST", pay, 409)
   await call(admin, "/salary/" + salary._id, "PATCH", {})
+  await call(admin, "/salary/" + salary._id, "PATCH", {}, 409)
   const slip = "/salary/" + salary._id + "/slip"
   assert.ok((await call(token, slip)).startsWith("JVBER"))
   await call(b.accessToken, slip, "GET", undefined, 404)
@@ -261,6 +269,7 @@ try {
   assert.equal(notification.read, false)
   await call(b.accessToken, "/notifications/" + notification._id, "PATCH", {})
   assert.equal((await call(b.accessToken, "/notifications"))[0].read, true)
+  await call(b.accessToken, "/notifications/read-all", "PATCH", {})
   await call(admin, "/announcements/" + note._id, "DELETE")
   await call(b.accessToken, "/auth/change-password", "POST", {
     password: "Changed9abc",
@@ -284,11 +293,83 @@ try {
     console.info = output
   }
   await call("", "/auth/reset-password", "POST", { email: b.user.email, password, otp: resetCode })
-  await login(b.user.email)
+  const bFresh = await login(b.user.email)
   console.log("PASS password recovery using local OTP delivery")
   console.log(
     "PASS salary, PDF, tasks, isolation, deactivation, notifications, password change and logout",
   )
+  // Super admin RBAC, promotion, permissions update, and revoke/demote checks
+  const superDash = await call(admin, "/dashboard")
+  assert.equal(superDash.admins.length, 1)
+  assert.equal(superDash.admins[0].isSuperAdmin, true)
+  await call(bFresh.accessToken, "/admins", "GET", undefined, 403)
+  await call(bFresh.accessToken, "/employees/" + employee + "/promote", "PATCH", {}, 403)
+  await call(admin, "/employees/" + superDash.admins[0]._id + "/promote", "PATCH", {}, 409)
+  await call(admin, "/admins/" + superDash.admins[0]._id + "/permissions", "PATCH", { permissions: "" }, 403)
+  await call(admin, "/admins/" + superDash.admins[0]._id + "/demote", "PATCH", {}, 403)
+  await call(admin, "/employees/" + employee, "PATCH", { active: false })
+  await call(admin, "/employees/" + employee + "/promote", "PATCH", {}, 400)
+  await call(admin, "/employees/" + employee, "PATCH", { active: true })
+  await call(admin, "/employees/" + employee + "/promote", "PATCH", { permissions: "invalid_perm" }, 400)
+  const empFresh = await login(a.user.email)
+  const promoted = await call(admin, "/employees/" + employee + "/promote", "PATCH", {
+    permissions: "attendance,leaves",
+  })
+  assert.equal(promoted.role, "Admin")
+  assert.equal(promoted.isSuperAdmin, false)
+  assert.deepEqual(promoted.permissions, ["attendance", "leaves"])
+  await call(empFresh.accessToken, "/dashboard", "GET", undefined, 401)
+  await call("", "/auth/employee/login", "POST", { email: a.user.email, password }, 403)
+  const newAdmin = await call("", "/auth/admin/login", "POST", { email: a.user.email, password })
+  const newAdminDash = await call(newAdmin.accessToken, "/dashboard")
+  assert.equal(newAdminDash.admins, undefined)
+  assert.equal(newAdminDash.salary.length, 0)
+  assert.equal(newAdminDash.tasks.length, 0)
+  assert.equal(newAdminDash.employees[0].basicSalary, undefined)
+  assert.equal(newAdminDash.employees[0].phone, undefined)
+  assert.equal(newAdminDash.employees[0].email, undefined)
+  assert.ok(newAdminDash.notifications.some((n) => n.message.includes("promoted to Admin")))
+  // Missing permissions field must be rejected, not silently wipe permissions
+  await call(admin, "/admins/" + employee + "/permissions", "PATCH", {}, 400)
+  await call(admin, "/employees/" + b.user._id + "/invite", "POST", {}, 409)
+  // Allowed modules
+  await call(newAdmin.accessToken, "/attendance")
+  await call(newAdmin.accessToken, "/leaves")
+  // Denied modules
+  await call(newAdmin.accessToken, "/admins", "GET", undefined, 403)
+  await call(newAdmin.accessToken, "/admins/" + employee + "/permissions", "PATCH", { permissions: "" }, 403)
+  await call(newAdmin.accessToken, "/admins/" + employee + "/demote", "PATCH", {}, 403)
+  await call(newAdmin.accessToken, "/employees/" + b.user._id + "/promote", "PATCH", {}, 403)
+  await call(newAdmin.accessToken, "/employees", "GET", undefined, 403)
+  await call(newAdmin.accessToken, "/salary", "GET", undefined, 403)
+  await call(newAdmin.accessToken, "/reports", "GET", undefined, 403)
+  await call(newAdmin.accessToken, "/settings", "PATCH", schedule, 403)
+  await call(newAdmin.accessToken, "/departments", "POST", { name: "Blocked" }, 403)
+  await call(newAdmin.accessToken, "/announcements", "POST", { title: "No", message: "No" }, 403)
+  await call(newAdmin.accessToken, "/tasks", "GET", undefined, 403)
+  // Super admin updates permissions — takes effect immediately
+  const updatedAdmin = await call(admin, "/admins/" + employee + "/permissions", "PATCH", {
+    permissions: "employees,settings",
+  })
+  assert.deepEqual(updatedAdmin.permissions, ["employees", "settings"])
+  await call(newAdmin.accessToken, "/employees")
+  await call(newAdmin.accessToken, "/settings", "PATCH", schedule)
+  await call(newAdmin.accessToken, "/attendance", "GET", undefined, 403)
+  const adminsAfter = await call(admin, "/admins")
+  assert.equal(adminsAfter.length, 2)
+  assert.ok(!(await call(admin, "/employees")).some((e) => e._id === employee))
+  // Super admin revokes/demotes back to Employee
+  const demoted = await call(admin, "/admins/" + employee + "/demote", "PATCH", {})
+  assert.equal(demoted.role, "Employee")
+  assert.deepEqual(demoted.permissions, [])
+  await call(newAdmin.accessToken, "/dashboard", "GET", undefined, 401)
+  await call("", "/auth/admin/login", "POST", { email: a.user.email, password }, 403)
+  const restored = await call("", "/auth/employee/login", "POST", { email: a.user.email, password })
+  const restoredDash = await call(restored.accessToken, "/dashboard")
+  assert.ok(restoredDash.notifications.some((n) => n.message.includes("revoked")))
+  assert.equal((await call(admin, "/admins")).length, 1)
+  assert.ok((await call(admin, "/employees")).some((e) => e._id === employee))
+  console.log("PASS RBAC permissions, super admin promote/update/demote")
 } finally {
   server.close()
   if (/^ems_test_[a-f0-9]{8}$/.test(mongoose.connection.name))
