@@ -1,0 +1,160 @@
+import Skeleton from "./components/Skeleton/Skeleton"
+import { useEffect, useState, lazy, Suspense } from "react"
+import { useDispatch, useSelector } from "react-redux"
+import { Routes, Route, Navigate, useLocation } from "react-router-dom"
+import { motion } from "framer-motion"
+import {
+  FiGrid,
+  FiUsers,
+  FiBriefcase,
+  FiAward,
+  FiClock,
+  FiCalendar,
+  FiCreditCard,
+  FiCheckSquare,
+  FiRadio,
+  FiSun,
+  FiBarChart2,
+  FiSettings,
+} from "react-icons/fi"
+import Sidebar from "./components/Sidebar/Sidebar"
+import Navbar from "./components/Navbar/Navbar"
+
+import Form, { Modal } from "./components/Form/Form"
+import { refresh } from "./api/apiClient"
+import { auth } from "./api/authApi"
+import { getDashboard } from "./api/dashboardApi"
+import { notifications } from "./api/notificationApi"
+import { loaded } from "./features/workspaceSlice"
+const Login = lazy(() => import("./components/Login/Login"))
+const Dashboard = lazy(() => import("./pages/Dashboard/Dashboard"))
+const Reports = lazy(() => import("./pages/Reports/Reports"))
+const Settings = lazy(() => import("./pages/Settings/Settings"))
+const Salary = lazy(() => import("./pages/Salary/Salary"))
+const Tasks = lazy(() => import("./pages/Tasks/Tasks"))
+const Directory = lazy(() => import("./pages/Directory/Directory"))
+const Notices = lazy(() => import("./pages/Notices/Notices"))
+const Leaves = lazy(() => import("./pages/Leaves/Leaves"))
+const Attendance = lazy(() => import("./pages/Attendance/Attendance"))
+const Employees = lazy(() => import("./pages/Employees/Employees"))
+export default function App() {
+  const { pathname } = useLocation()
+  const dispatch = useDispatch(),
+    { data } = useSelector((s) => s.workspace),
+    theme = useSelector((s) => s.theme.mode)
+  const [state, set] = useState("loading"),
+    [open, show] = useState(false),
+    [compact, collapse] = useState(false),
+    [toast, notify] = useState(""),
+    [modal, edit] = useState(null)
+  async function load() {
+    dispatch(loaded(await getDashboard()))
+    set("ready")
+  }
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark")
+  }, [theme])
+  useEffect(() => {
+    refresh()
+      .then((user) => (user.role === "Admin" ? load() : set("login")))
+      .catch((e) => set([401, 403].includes(e.response?.status) ? "login" : "error"))
+  }, [])
+  useEffect(() => {
+    if (state !== "ready") return
+    const timer = setInterval(() => load().catch(() => notify("Refresh failed")), 60000)
+    return () => clearInterval(timer)
+  }, [state])
+  useEffect(() => {
+    const t = setTimeout(() => notify(""), 3500)
+    return () => clearTimeout(t)
+  }, [toast])
+  if (state === "login")
+    return (
+      <Suspense fallback={<Skeleton path="/login" />}>
+        <Login />
+      </Suspense>
+    )
+  if (state === "loading") return <Skeleton full path={pathname} admin />
+  if (state === "error")
+    return <button onClick={() => location.reload()}>Admin console unavailable · Retry</button>
+  const { user } = data
+  const routes = [
+    ["/", "Dashboard", FiGrid, Dashboard],
+    ["/employees", "Employees", FiUsers, Employees],
+    ["/departments", "Departments", FiBriefcase, Directory],
+    ["/designations", "Designations", FiAward, Directory],
+    ["/attendance", "Attendance", FiClock, Attendance],
+    ["/leaves", "Leave Management", FiCalendar, Leaves],
+    ["/salary", "Salary Management", FiCreditCard, Salary],
+    ["/tasks", "Tasks", FiCheckSquare, Tasks],
+    ["/announcements", "Announcements", FiRadio, Notices],
+    ["/holidays", "Holidays", FiSun, Notices],
+    ["/reports", "Reports", FiBarChart2, Reports],
+    ["/settings", "Settings", FiSettings, Settings],
+  ]
+  const links = routes
+  const title = routes.find((r) => r[0] === pathname)?.[1]
+  const close = () => edit(null)
+  async function run(operation, message = "Changes saved", reload = true) {
+    try {
+      await operation()
+      close()
+      notify(message)
+      if (reload) await load()
+    } catch (e) {
+      notify(e.message)
+      throw e
+    }
+  }
+  const logout = () =>
+    edit({
+      title: "Sign out of Admin Console?",
+      action: "Sign out",
+      reload: false,
+      submit: async () => {
+        await auth("logout")
+        location.replace("/login")
+      },
+    })
+  const props = { ...data, admin: true, edit, run, notify }
+  return (
+    <div className={compact ? "compact" : ""}>
+      <Sidebar {...{ links, open, logout }} close={() => show(false)} />
+      <div className="workspace">
+        <Navbar
+          {...{ title, user, logout }}
+          notifications={data.notifications}
+          read={(id) => run(() => notifications.update(id, {})).catch(() => {})}
+          toggle={() => (innerWidth >= 1024 ? collapse(!compact) : show(!open))}
+        />
+        <motion.main
+          key={pathname}
+          initial={{ opacity: 0, y: 7 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="content"
+        >
+          {pathname !== "/" && <h1>{title}</h1>}
+          <Suspense fallback={<Skeleton path={pathname} admin />}>
+            <Routes>
+              {routes.map(([path, name, Icon, Page]) => (
+                <Route key={path} path={path} element={<Page {...props} section={path.slice(1)} />} />
+              ))}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </motion.main>
+      </div>
+      {modal && (
+        <Modal title={modal.title} close={close}>
+          {modal.content || (
+            <Form
+              {...modal}
+              submit={(values) => run(() => modal.submit(values), modal.message, modal.reload)}
+            />
+          )}
+        </Modal>
+      )}
+      {toast && <div role="status">{toast}</div>}
+    </div>
+  )
+}

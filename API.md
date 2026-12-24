@@ -8,7 +8,13 @@ Send `X-EMS: 1` on every mutation. Browser clients must use an allowed Origin an
 
 | Method and path | Access | Body |
 |---|---|---|
-| POST /login | Public | email, password |
+| POST /login | Public | email, password (legacy shared login) |
+| POST /admin/login | Public | email, password. Admin only (`403` otherwise); sets `adminRefreshToken` |
+| POST /admin/refresh-token | `adminRefreshToken` cookie | Empty object. Admin only |
+| POST /admin/logout | Signed in (Admin) | Empty object. Clears `adminRefreshToken` |
+| POST /employee/login | Public | email, password. Employee only (`403` otherwise); sets `refreshToken` |
+| POST /employee/refresh-token | `refreshToken` cookie | Empty object. Employee only |
+| POST /employee/logout | Signed in (Employee) | Empty object. Clears `refreshToken` |
 | POST /forgot-password | Public | email. Sends a new activation or reset OTP for active accounts |
 | POST /reset-password | Public with OTP | email, otp, password. Verifies email, sets password and revokes session |
 | POST /refresh-token | Refresh cookie | Empty object |

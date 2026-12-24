@@ -9,3 +9,7 @@ export const adminOnly = (req, res, next) => {
   check(req.user.role === "Admin", "Admin access required", 403)
   next()
 }
+export const employeeOnly = (req, res, next) => {
+  check(req.user.role === "Employee", "Employee portal access only", 403)
+  next()
+}

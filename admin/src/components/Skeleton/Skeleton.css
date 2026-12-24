@@ -1,0 +1,30 @@
+@layer base {
+  .skeleton {
+    display: block;
+    height: 0.86rem;
+    border-radius: 6px;
+    background: var(--line);
+  }
+  button .skeleton {
+    background: color-mix(in srgb, var(--card) 40%, transparent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .skeleton {
+      background-image: linear-gradient(105deg, transparent 35%, #ffffff52 50%, transparent 65%);
+      background-size: 250% 100%;
+      animation: sweep 1.6s linear infinite;
+    }
+    .dark .skeleton,
+    button .skeleton {
+      background-image: linear-gradient(105deg, transparent 35%, #ffffff12 50%, transparent 65%);
+    }
+    @keyframes sweep {
+      from {
+        background-position: 100% 0;
+      }
+      to {
+        background-position: -65% 0;
+      }
+    }
+  }
+}

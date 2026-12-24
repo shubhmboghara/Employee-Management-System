@@ -13,7 +13,7 @@ export const parseErrorMessage = (error) => error.response?.data?.message || err
 export const refresh = () => {
   if (!refreshing)
     refreshing = client
-      .post("/auth/refresh-token")
+      .post("/auth/employee/refresh-token")
       .then(({ data }) => {
         if (accountId && accountId !== data.data.user._id) {
           location.replace("/")
@@ -35,7 +35,7 @@ export const apiRequest = async (url, method = "GET", data) => {
     try {
       response = await send()
     } catch (error) {
-      if (error.response?.status !== 401 || url === "/auth/login") throw error
+      if (error.response?.status !== 401 || url === "/auth/employee/login") throw error
       try {
         await refresh()
       } catch {

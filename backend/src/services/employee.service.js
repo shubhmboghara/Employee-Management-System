@@ -3,7 +3,6 @@ import { transaction } from "../config/db.js"
 import { check, pick, found } from "../utils/check.js"
 import { sendCode } from "./auth.service.js"
 import { today } from "../utils/date.js"
-import { v2 as cloudinary } from "cloudinary"
 export const getAllEmployeesService = () =>
   User.find({ role: "Employee" }).populate("department designation").sort({ createdAt: -1 }).lean()
 export const employeeById = async (id, active = true) =>
@@ -87,17 +86,24 @@ export const photoService = async (body, user, id, file) => {
         (file.mimetype === "image/png" && bytes.toString("hex", 0, 8) === "89504e470d0a1a0a")),
     "Choose a JPEG or PNG up to 2 MB",
   )
-  check(process.env.CLOUDINARY_URL, "Configure Cloudinary before uploading", 503)
-  const result = await cloudinary.uploader.upload(
-    "data:" + file.mimetype + ";base64," + bytes.toString("base64"),
-    {
-      public_id: "grove/" + account.id,
-      resource_type: "image",
-      allowed_formats: ["jpg", "png"],
-      transformation: [{ width: 400, height: 400, crop: "fill" }],
+  check(process.env.IMAGEKIT_PRIVATE_KEY, "Configure ImageKit before uploading", 503)
+  const fileName = account.id + (file.mimetype === "image/png" ? ".png" : ".jpg")
+  const form = new FormData()
+  form.append("file", new Blob([bytes], { type: file.mimetype }), fileName)
+  form.append("fileName", fileName)
+  form.append("folder", "/grove")
+  form.append("useUniqueFileName", "false")
+  form.append("transformation", JSON.stringify({ pre: "w-400,h-400" }))
+  const response = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
+    method: "POST",
+    headers: {
+      Authorization: "Basic " + Buffer.from(process.env.IMAGEKIT_PRIVATE_KEY + ":").toString("base64"),
     },
-  )
-  account.image = result.secure_url
+    body: form,
+  })
+  const result = await response.json().catch(() => null)
+  check(response.ok && result?.url, "Photo upload failed", 502)
+  account.image = result.url + "?v=" + Date.now()
   return account.save()
 }
 export const directoryService = (Model, key) => ({

@@ -16,8 +16,7 @@ import {
 import { FiPlus, FiUsers, FiClock, FiCalendar, FiCheckSquare, FiArrowUpRight } from "react-icons/fi"
 import { summary } from "../../utils/dashboard"
 import { attendanceRows } from "../../utils/attendance"
-import { inr, person, badge } from "../../components/Table/Table"
-import { employeeForm } from "../Employees/Employees"
+import { inr, badge } from "../../components/Table/Table"
 import { applyLeave } from "../Leaves/Leaves"
 import { Punch } from "../Attendance/Attendance"
 import { downloadSlip } from "../../api/salaryApi"
@@ -221,21 +220,8 @@ function Trends({ weekly, monthly }) {
   )
 }
 export default function Dashboard(props) {
-  const {
-    admin,
-    user,
-    employees = [],
-    departments = [],
-    today,
-    edit,
-    holidays,
-    announcements,
-    tasks,
-    salary,
-    balances,
-    notify,
-  } = props
-  const { weekly, distribution, monthly, stages, pending, current } = summary(props)
+  const { user, today, edit, holidays, announcements, tasks, salary, balances, notify } = props
+  const { stages } = summary(props)
   const recent = [...salary].sort((a, b) => b.month.localeCompare(a.month))[0]
   const upcoming = (
     <List
@@ -250,125 +236,19 @@ export default function Dashboard(props) {
       )}
     />
   )
-  const activities = [...tasks, ...salary, ...props.leaves, ...announcements, ...employees].sort(
-    (a, b) => b.updatedAt.localeCompare(a.updatedAt),
-  )
-  const month = admin ? [] : attendanceRows(props, today.slice(0, 7) + "-01", today)
+  const month = attendanceRows(props, today.slice(0, 7) + "-01", today)
   return (
     <>
       <section className="overview">
         <div>
-          <h1>{admin ? "Workforce overview" : "Welcome back, " + user.name.split(" ")[0]}</h1>
+          <h1>{"Welcome back, " + user.name.split(" ")[0]}</h1>
           <Clock />
         </div>
-        {admin ? (
-          <button className="primary" onClick={() => employeeForm(props)}>
-            <FiPlus /> Add employee
-          </button>
-        ) : (
-          <div>
-            {user.employeeId} · {user.designation.name} · {user.department.name}
-          </div>
-        )}
+        <div>
+          {user.employeeId} · {user.designation.name} · {user.department.name}
+        </div>
       </section>
-      {admin ? (
-        <>
-          <div className="metrics">
-            <Metric
-              title="Employees"
-              Icon={FiUsers}
-              value={employees.length}
-              caption={
-                employees.filter((e) => e.active).length +
-                " active · " +
-                departments.length +
-                " departments"
-              }
-              to="/employees"
-            />
-            <Metric
-              title="Present today"
-              Icon={FiClock}
-              value={current.Present}
-              caption={current.Absent + " absent · " + current.Leave + " on leave"}
-              to="/attendance"
-            />
-            <Metric
-              title="Leave requests"
-              Icon={FiCalendar}
-              value={pending.length}
-              caption="Awaiting approval"
-              to="/leaves"
-            />
-            <Metric
-              title="Pending tasks"
-              Icon={FiCheckSquare}
-              value={stages[0].value}
-              caption={stages[2].value + " completed"}
-              to="/tasks"
-            />
-          </div>
-          <div className="charts">
-            <Trends weekly={weekly} />
-            <Ring title="Team distribution" data={distribution} />
-          </div>
-          <div className="charts">
-            <Trends monthly={monthly} />
-            <Breakdown title="Task status" data={stages} />
-          </div>
-          <div className="pairs">
-            <List
-              title="Recent employees"
-              to="/employees"
-              rows={employees}
-              render={(r) => (
-                <>
-                  {person(r)}
-                  <p>{r.department.name}</p>
-                </>
-              )}
-            />
-            <List
-              title="Pending leave requests"
-              to="/leaves"
-              rows={pending}
-              render={(r) => (
-                <>
-                  {person(r.employee)}
-                  <p>
-                    {r.type} · {r.days}d
-                  </p>
-                </>
-              )}
-            />
-            {upcoming}
-            <List
-              title="Recent activity"
-              to="/announcements"
-              rows={activities}
-              render={(r) => (
-                <Link
-                  to={
-                    r.deadline
-                      ? "/tasks"
-                      : r.type
-                        ? "/leaves"
-                        : r.month
-                          ? "/salary"
-                          : r.employeeId
-                            ? "/employees"
-                            : "/announcements"
-                  }
-                >
-                  {r.title || r.type || (r.month ? "Salary · " : "Employee · ") + r.name}
-                  <p>{r.status || (r.employeeId ? "Updated" : "Published")}</p>
-                </Link>
-              )}
-            />
-          </div>
-        </>
-      ) : (
-        <>
+      <>
           <div className="tools">
             <button className="primary" onClick={() => applyLeave(edit)}>
               Apply leave
@@ -431,8 +311,7 @@ export default function Dashboard(props) {
               render={(r) => <Link to="/announcements">{r.title}</Link>}
             />
           </div>
-        </>
-      )}
+      </>
     </>
   )
 }

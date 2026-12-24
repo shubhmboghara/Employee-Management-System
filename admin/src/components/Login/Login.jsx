@@ -1,0 +1,67 @@
+import { useState } from "react"
+import { motion } from "framer-motion"
+import Form from "../Form/Form"
+import { auth } from "../../api/authApi"
+import { Brand } from "../Sidebar/Sidebar"
+export default function Login() {
+  const [mode, set] = useState("login"),
+    [email, save] = useState(""),
+    [note, message] = useState("")
+  const login = mode === "login",
+    reset = mode === "reset-password"
+  const title = login ? "Admin Console" : reset ? "Verify your email" : "Reset password"
+  async function submit(data) {
+    await auth(mode, data)
+    if (login) return location.replace("/")
+    save(data.email)
+    set(reset ? "login" : "reset-password")
+    message(
+      reset
+        ? "Password saved. Sign in below."
+        : "If the account is active, a six-digit code will arrive shortly.",
+    )
+  }
+  return (
+    <main className="signin">
+      <motion.section
+        initial={{ opacity: 0, y: 15, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        className="credentials"
+      >
+        <Brand />
+
+        <h1 className="mt-3">{title}</h1>
+        <p className="mb-6">
+          {note ||
+            (login
+              ? "Sign in with your administrator credentials to manage Grove."
+              : "Enter your administrator email to receive a reset code.")}
+        </p>
+        <Form
+          key={mode}
+          initial={{ email }}
+          fields={[
+            "email:email:Admin email",
+            ...(reset ? ["otp:text:Email code"] : []),
+            ...(login || reset
+              ? [
+                  "password:password:" +
+                    (reset ? "New password (8+ characters with letters and numbers)" : "Password"),
+                ]
+              : []),
+          ]}
+          action={login ? "Sign in to Admin Console" : reset ? "Set password" : "Send code"}
+          submit={submit}
+        />
+        <div className="flex flex-wrap mt-4 justify-center">
+          {!login && <button onClick={() => set("login")}>Sign in</button>}
+          {(login || reset) && (
+            <button onClick={() => set("forgot-password")}>
+              {login ? "Forgot password?" : "Resend code"}
+            </button>
+          )}
+        </div>
+      </motion.section>
+    </main>
+  )
+}

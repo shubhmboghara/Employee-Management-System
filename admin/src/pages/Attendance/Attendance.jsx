@@ -1,0 +1,152 @@
+import { useState } from "react"
+import { attendance, punch } from "../../api/attendanceApi"
+import { attendanceRows, time, hours, officeClosure } from "../../utils/attendance"
+import Table, { badge } from "../../components/Table/Table"
+export function Punch(props) {
+  const { today, run, attendance } = props
+  const entry = attendance.find((r) => r.date === today)
+  const closure =
+    props.user.joiningDate > today
+      ? "Before joining date"
+      : officeClosure(today, props.settings, props.holidays)
+  const [busy, setBusy] = useState(false)
+  const action = entry ? "check-out" : "check-in"
+  return (
+    <div className="row">
+      <div>
+        <p>Today · {entry?.status || closure || "Not checked in"}</p>
+        <h2>{hours(entry)} hours</h2>
+      </div>
+      <button
+        className="primary"
+        disabled={busy || (entry ? !entry.checkIn || !!entry.checkOut : !!closure)}
+        onClick={() => {
+          setBusy(true)
+          run(() => punch(action), "Attendance recorded")
+            .catch(() => {})
+            .finally(() => setBusy(false))
+        }}
+      >
+        {entry?.checkOut
+          ? "Checked out"
+          : entry?.checkIn
+            ? "Check out"
+            : entry?.status || closure || "Check in"}
+      </button>
+    </div>
+  )
+}
+export default function Attendance(props) {
+  const { admin, today, departments, employees, edit } = props
+  const [month, set] = useState(today.slice(0, 7)),
+    [date, choose] = useState(""),
+    [dept, filter] = useState("")
+  const start = month + "-01",
+    days = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate()
+  const rows = attendanceRows(props, start, month + "-" + days).filter(
+    (r) => !dept || r.employee.department === dept || r.employee.department?._id === dept,
+  )
+  function correct(row) {
+    edit({
+      title: "Correct attendance",
+      fields: [
+        ["employee", employees],
+        "date:date",
+        ["status", ["Present", "Late", "Half Day", "Absent", "Holiday", "Weekly Off"]],
+        "startTime:time:Check in:optional",
+        "endTime:time:Check out:optional",
+        "reason:textarea",
+      ],
+      initial: row
+        ? {
+            ...row,
+            startTime: row.checkIn ? time(row.checkIn) : "",
+            endTime: row.checkOut ? time(row.checkOut) : "",
+          }
+        : {},
+      submit: attendance.create,
+    })
+  }
+  return (
+    <>
+      {!admin && (
+        <section className="panel">
+          <Punch {...props} />
+        </section>
+      )}
+      <div className="tools">
+        <input
+          type="month"
+          aria-label="Month"
+          value={month}
+          onChange={(e) => {
+            if (e.target.value) set(e.target.value)
+            choose("")
+          }}
+        />
+        {admin && (
+          <>
+            <input
+              type="date"
+              aria-label="Date"
+              value={date}
+              onChange={(e) => {
+                choose(e.target.value)
+                if (e.target.value) set(e.target.value.slice(0, 7))
+              }}
+            />
+            <select aria-label="Department" onChange={(e) => filter(e.target.value)}>
+              <option value="">All departments</option>
+              {departments.map((d) => (
+                <option key={d._id} value={d._id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <button className="primary" onClick={() => correct()}>
+              Correct attendance
+            </button>
+          </>
+        )}
+      </div>
+      {!admin && (
+        <section className="panel grid grid-cols-7 gap-1">
+          {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((s) => (
+            <p key={s}>{s}</p>
+          ))}
+          {Array.from({ length: days }, (_, i) => {
+            const row = rows.find((r) => Number(r.date.slice(-2)) === i + 1)
+            return (
+              <div
+                key={i}
+                style={i === 0 ? { gridColumnStart: new Date(start).getUTCDay() + 1 } : {}}
+                className="py-2"
+              >
+                {i + 1}
+                <div className="calendar">{row && badge(row.status)}</div>
+              </div>
+            )
+          })}
+        </section>
+      )}
+      <Table
+        rows={rows.filter((r) => !date || r.date === date)}
+        columns={{
+          date: null,
+          ...(admin ? { employee: null } : {}),
+          status: (r) => badge(r.status),
+          checkIn: (r) => time(r.checkIn),
+          checkOut: (r) => time(r.checkOut),
+          hours,
+          reason: null,
+        }}
+        actions={
+          admin
+            ? (r) =>
+                r.date <= today && !r.leave && <button onClick={() => correct(r)}>Correct</button>
+            : null
+        }
+      />
+    </>
+  )
+}

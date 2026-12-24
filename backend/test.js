@@ -67,8 +67,15 @@ try {
     403,
   )
   const first = await login("admin@example.test")
-  const admin = (await call("", "/auth/refresh-token", "POST", {}, 200, first.cookie)).accessToken
+  let admin = (await call("", "/auth/refresh-token", "POST", {}, 200, first.cookie)).accessToken
   await call("", "/auth/refresh-token", "POST", {}, 401, first.cookie)
+  await call("", "/auth/employee/login", "POST", { email: "admin@example.test", password }, 403)
+  const adminScoped = await call("", "/auth/admin/login", "POST", { email: "admin@example.test", password })
+  assert.ok(adminScoped.cookie.startsWith("adminRefreshToken="))
+  const adminRotated = await call("", "/auth/admin/refresh-token", "POST", {}, 200, adminScoped.cookie)
+  await call("", "/auth/employee/refresh-token", "POST", {}, 401, adminRotated.cookie)
+  await call(adminRotated.accessToken, "/auth/admin/logout", "POST", {})
+  admin = (await call("", "/auth/admin/login", "POST", { email: "admin@example.test", password })).accessToken
   const department = (await call(admin, "/departments", "POST", { name: "Sales" }, 201))._id
   const designation = (await call(admin, "/designations", "POST", { name: "Associate" }, 201))._id
   await Settings.create({ _id: "office", weeklyOff: String((new Date(day).getUTCDay() + 1) % 7) })
@@ -117,6 +124,8 @@ try {
   const [a, b] = accounts,
     token = a.accessToken,
     employee = a.user._id
+  await call("", "/auth/admin/login", "POST", { email: a.user.email, password }, 403)
+  await call("", "/auth/admin/refresh-token", "POST", {}, 401, a.cookie)
   console.log("PASS activation, refresh rotation and login")
   await call(admin, "/departments/" + department, "DELETE", undefined, 409)
   await call(token, "/employees", "GET", undefined, 403)

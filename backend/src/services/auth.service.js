@@ -85,16 +85,23 @@ const tokens = async (user, previous) => {
     refreshToken: jwt.sign(claims, env.REFRESH_TOKEN_SECRET, { expiresIn: "7d" }),
   }
 }
-export const loginUserService = async ({ email, password }) => {
+export const loginUserService = async ({ email, password }, role) => {
   const user = await User.findOne({ email, active: true, verified: true }).select("+password")
   check(
     user && typeof password === "string" && (await bcrypt.compare(password, user.password)),
     "Check credentials or activate your account",
     401,
   )
+  check(
+    !role || user.role === role,
+    role === "Admin"
+      ? "Admin access required"
+      : "Use the Admin console to sign in",
+    403,
+  )
   return tokens(user, { password: user.password })
 }
-export const verifyService = async (token, refresh = false) => {
+export const verifyService = async (token, refresh = false, role) => {
   let claims
   try {
     claims = jwt.verify(token, refresh ? env.REFRESH_TOKEN_SECRET : env.ACCESS_TOKEN_SECRET)
@@ -108,6 +115,13 @@ export const verifyService = async (token, refresh = false) => {
     verified: true,
   })
   check(user, "Session expired", 401)
+  check(
+    !role || user.role === role,
+    role === "Admin"
+      ? "Admin access required"
+      : "Use the Admin console to sign in",
+    403,
+  )
   return refresh ? tokens(user, { session: claims.session }) : user
 }
 export const logoutService = async (body, user) => {

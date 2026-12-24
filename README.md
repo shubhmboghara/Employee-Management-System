@@ -39,14 +39,14 @@ Run the last command twice for two independent secrets. Edit `backend/.env` loca
 | NODE_ENV | development for a classroom demo |
 | PORT | 7800 |
 | mongoDb | MongoDB URI, local replica set example supplied |
-| corsOrigin | http://localhost:3000 with no trailing slash. Separate additional exact origins by commas. The first receives activation links. |
+| corsOrigin | `http://localhost:3001,http://localhost:3002` with no trailing slashes. Separate additional exact origins by commas. The first receives activation links. |
 | ACCESS_TOKEN_SECRET, REFRESH_TOKEN_SECRET | Separate random values of at least 32 characters |
 | ADMIN_EMAIL, ADMIN_PASSWORD | Your initial admin credentials |
 | DEMO_PASSWORD | Shared fictional employee password for the development seed only |
-| SMTP_URL, MAIL_FROM | Nodemailer SMTP connection URL and authorized sender |
-| CLOUDINARY_URL | Cloudinary dashboard connection string in cloudinary://key:secret@cloud_name format |
+| SMTP_URL, MAIL_FROM | Nodemailer SMTP connection URL and authorized sender (optional in development) |
+| IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY, IMAGEKIT_URL_ENDPOINT | ImageKit API credentials and URL endpoint for employee/profile photo uploads |
 
-Passwords need at least eight characters, including a letter and number, with a maximum of 72 UTF-8 bytes. For local development without SMTP, the server prints activation and reset codes to its own terminal. Keep this terminal private. To deliver mail, configure both SMTP fields. For photo uploads, configure Cloudinary and restart the backend. JPEG and PNG files up to 2 MiB are accepted.
+Passwords need at least eight characters, including a letter and number, with a maximum of 72 UTF-8 bytes. For local development without SMTP, the server prints activation and reset codes to its own terminal. Keep this terminal private. To deliver mail, configure both SMTP fields. For photo uploads, configure ImageKit and restart the backend. JPEG and PNG files up to 2 MiB are accepted.
 
 Choose one seed on a fresh database. Seeds refuse an existing admin.
 
@@ -57,7 +57,7 @@ npm run dev
 
 The demo requires development mode and a database ending in `_demo`. It inserts one admin, 15 fictional employees, five departments, five designations, attendance, balances, leave requests, six months of salaries, tasks, announcements, notifications and holidays. Use `npm run seed` instead for only the initial admin. Remove seed credentials from the environment after provisioning.
 
-In another terminal from the root, start the frontend.
+In separate terminals from the root, start the Employee Portal (`frontend/`) and Admin Console (`admin/`).
 
 ```sh
 cd frontend
@@ -66,7 +66,17 @@ cp .env.example .env
 npm run dev
 ```
 
-Open http://localhost:3000. Sign in using the admin email and password you configured. Demo employee emails range from `emp001@example.test` to `emp015@example.test`, all using your DEMO_PASSWORD. Use separate browser profiles for simultaneous role demonstrations. A new login replaces the prior session for the same account.
+```sh
+cd admin
+npm ci
+cp .env.example .env
+npm run dev
+```
+
+- **Employee Portal:** `http://localhost:3001` — employee accounts only (`emp001@example.test` to `emp015@example.test`, using your `DEMO_PASSWORD`).
+- **Admin Console:** `http://localhost:3002` — admin accounts only (using `ADMIN_EMAIL` and `ADMIN_PASSWORD`).
+
+Each portal uses its own app bundle, port/subdomain, portal-scoped auth endpoints, and refresh cookie (`refreshToken` vs `adminRefreshToken`), so Admin and Employee sessions can stay open simultaneously in the same browser. A new login replaces the prior session for the same account.
 
 ## Practical demonstration
 
@@ -78,7 +88,7 @@ Open http://localhost:3000. Sign in using the admin email and password you confi
 ## Project layout and decisions
 
 - backend/server.js starts the API. src/app.js configures CORS, cookies, routes and errors. Routes apply permissions. Controllers extract and validate input. Services handle business rules and Mongoose operations.
-- frontend/src/api owns HTTP requests and the shared refresh promise. Redux holds the current workspace and theme. Forms, filters and dialogs use component state. Only the theme is persisted in localStorage.
+- frontend/ owns the Employee Portal (port 3001) and admin/ owns the standalone Admin Console (port 3002). Each app's `src/api` owns HTTP requests and its shared refresh promise. Redux holds the current workspace and theme. Forms, filters and dialogs use component state. Only the theme is persisted in localStorage.
 - The API returns a role-scoped workspace snapshot. The client refreshes after changes and every minute. Charts, search, sorting, pagination and report filters operate on this snapshot. This suits a classroom dataset. Larger deployments should move pagination and aggregation to the database.
 - Business dates use Asia/Kolkata. Office defaults are 09:30–18:00, Sunday off. Late means after the configured start minute. Working less than half the scheduled shift gives Half Day. Corrections require a reason. Approved leave takes precedence over corrections.
 - Leave counts inclusive calendar days, including holidays and weekly days off. Requests are limited to 366 days. Unpaid leave has no balance limit. Admins maintain balances manually. Balances do not renew automatically.
@@ -87,4 +97,4 @@ Open http://localhost:3000. Sign in using the admin email and password you confi
 
 ## Build and deployment
 
-Run `npm run build` inside frontend. Serve dist with an SPA fallback to index.html. Set VITE_API_BASE_URL before building, without a trailing slash or /api. Run `npm start` inside backend. Use HTTPS with the frontend and API on the same site for Strict cookies. Set production mode, HTTPS origins, SMTP and Cloudinary, use a separate database and keep secrets in server environment variables. Use a trusted reverse proxy with appropriate rate limiting if deploying behind one. The built-in authentication limiter is per process. Never enable demo seed or console codes in production.
+Run `npm run build` inside both `frontend/` and `admin/`. Serve each `dist/` on its own origin/subdomain (e.g. `app.yourdomain.com` and `admin.yourdomain.com`) with an SPA fallback to `index.html`. Set `VITE_API_BASE_URL` before building, without a trailing slash or `/api`. Run `npm start` inside `backend/`. Use HTTPS with the portals and API on the same site for Strict cookies. Set production mode, HTTPS origins, SMTP and ImageKit, use a separate database and keep secrets in server environment variables. Use a trusted reverse proxy with appropriate rate limiting if deploying behind one. The built-in authentication limiter is per process. Never enable demo seed or console codes in production.

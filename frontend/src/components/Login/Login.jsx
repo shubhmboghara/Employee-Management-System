@@ -9,7 +9,7 @@ export default function Login() {
     [note, message] = useState("")
   const login = mode === "login",
     reset = mode === "reset-password"
-  const title = login ? "Sign in" : reset ? "Verify your email" : "Request a code"
+  const title = login ? "Employee Sign in" : reset ? "Verify your email" : "Request a code"
   async function submit(data) {
     await auth(mode, data)
     if (login) return location.replace("/")

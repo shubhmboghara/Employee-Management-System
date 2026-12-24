@@ -2,7 +2,7 @@ import asyncHandler from "../utils/asyncHandler.js"
 import ApiResponse from "../utils/ApiResponse.js"
 import { check } from "../utils/check.js"
 import cookieOptions from "../utils/cookieOptions.js"
-export const controller = (service, required = "", status = 200) =>
+export const controller = (service, required = "", status = 200, cookieName = "refreshToken") =>
   asyncHandler(async (req, res) => {
     const body = req.body ?? {}
     for (const value of Object.values(body))
@@ -20,12 +20,17 @@ export const controller = (service, required = "", status = 200) =>
         typeof body.employee === "string" && /^[a-f0-9]{24}$/i.test(body.employee),
         "Invalid employee",
       )
-    const result = await service(body, req.user, req.params.id, req.file, req.cookies.refreshToken)
+    const result = await service(body, req.user, req.params.id, req.file, req.cookies[cookieName])
     if (result?.refreshToken) {
-      res.cookie("refreshToken", result.refreshToken, cookieOptions())
+      res.cookie(cookieName, result.refreshToken, cookieOptions())
       delete result.refreshToken
     }
-    if (["/logout", "/change-password"].includes(req.path))
-      res.clearCookie("refreshToken", cookieOptions())
+    if (["/logout", "/admin/logout", "/employee/logout"].includes(req.path))
+      res.clearCookie(cookieName, cookieOptions())
+    if (req.path === "/change-password")
+      res.clearCookie(
+        req.user?.role === "Admin" ? "adminRefreshToken" : "refreshToken",
+        cookieOptions(),
+      )
     res.status(status).json(new ApiResponse(status, result ?? null))
   })

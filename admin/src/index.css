@@ -1,0 +1,57 @@
+@import "tailwindcss";
+@import "@fontsource-variable/dm-sans/index.css";
+@import "./layout.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  * {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-white dark:bg-[#10121c] text-[#191d31] dark:text-white antialiased;
+    color-scheme: inherit;
+    overflow-x: hidden;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .interactive-card {
+    transition:
+      transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 0.28s ease,
+      border-color 0.28s ease;
+  }
+  .interactive-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .hover-lift {
+    transition:
+      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 0.2s ease;
+  }
+  .hover-lift:hover {
+    transform: translateY(-2px) scale(1.01);
+  }
+  .hover-lift:active {
+    transform: translateY(0) scale(0.98);
+  }
+}
+#nprogress .bar {
+  background: var(--brand);
+}
+#nprogress .peg {
+  box-shadow: none;
+}
+body {
+  accent-color: var(--brand);
+}

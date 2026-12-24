@@ -1,8 +1,7 @@
 import Form from "../../components/Form/Form"
 import { Link } from "react-router-dom"
 import { auth } from "../../api/authApi"
-import { updateSettings } from "../../api/reportApi"
-export default function Settings({ admin, settings, run }) {
+export default function Settings() {
   return (
     <div className="pairs">
       <section className="panel">
@@ -20,19 +19,6 @@ export default function Settings({ admin, settings, run }) {
           }}
         />
       </section>
-      {admin && (
-        <section className="panel">
-          <h2>Office hours · IST</h2>
-          <p className="mb-5">
-            For weekly days off, use 0 for Sunday through 6 for Saturday. Separate days with commas.
-          </p>
-          <Form
-            fields={["startTime:time", "endTime:time", "weeklyOff:text:Weekly days off"]}
-            initial={settings}
-            submit={(data) => run(() => updateSettings(data))}
-          />
-        </section>
-      )}
     </div>
   )
 }
