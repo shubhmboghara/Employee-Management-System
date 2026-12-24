@@ -99,8 +99,13 @@ export default function Form({ fields = [], initial = {}, submit, action = "Save
           {error}
         </p>
       )}
-      <button disabled={busy} className="primary hover-lift col-span-full">
-        {busy ? "Please wait…" : action}
+      <button
+        aria-busy={busy}
+        aria-label={action}
+        disabled={busy}
+        className="primary hover-lift col-span-full"
+      >
+        {busy ? <span aria-hidden="true" className="skeleton w-24 my-1" /> : action}
       </button>
     </form>
   )

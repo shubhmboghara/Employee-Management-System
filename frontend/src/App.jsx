@@ -1,3 +1,4 @@
+import Skeleton from "./components/Skeleton/Skeleton"
 import { useEffect, useState, lazy, Suspense } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { Routes, Route, Navigate, useLocation } from "react-router-dom"
@@ -58,7 +59,10 @@ export default function App() {
   }, [theme])
   useEffect(() => {
     refresh()
-      .then(load)
+      .then((user) => {
+        set(user.role)
+        return load()
+      })
       .catch((e) => set(e.response?.status === 401 ? "login" : "error"))
   }, [])
   useEffect(() => {
@@ -72,12 +76,12 @@ export default function App() {
   }, [toast])
   if (state === "login")
     return (
-      <Suspense fallback={<div>Loading…</div>}>
+      <Suspense fallback={<Skeleton path="/login" />}>
         <Login />
       </Suspense>
     )
-  if (state === "loading")
-    return <div className="panel m-10 h-52 animate-pulse">Loading workspace…</div>
+  if (["loading", "Admin", "Employee"].includes(state))
+    return <Skeleton full path={pathname} admin={state !== "Employee"} />
   if (state === "error")
     return <button onClick={() => location.reload()}>Workspace unavailable · Retry</button>
   const { user } = data,
@@ -140,7 +144,7 @@ export default function App() {
           className="content"
         >
           {pathname !== "/" && <h1>{title}</h1>}
-          <Suspense fallback={<div className="panel animate-pulse h-56">Loading dashboard…</div>}>
+          <Suspense fallback={<Skeleton path={pathname} admin={admin} />}>
             <Routes>
               {routes.map(([path, name, Icon, Page, restricted]) => (
                 <Route
