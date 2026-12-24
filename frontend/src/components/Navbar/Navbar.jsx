@@ -13,7 +13,9 @@ export default function Navbar({ title, toggle, user, notifications, read, logou
         <button onClick={toggle} aria-label="Menu">
           <FiMenu />
         </button>
-        <p className="hidden sm:block">Workspace　/　{title}</p>
+        <p className="hidden sm:block">
+          {user.role}　/　<strong>{title}</strong>
+        </p>
       </div>
       <div className="flex gap-1 items-center">
         <button onClick={() => dispatch(toggleTheme())} aria-label="Switch theme">
@@ -25,7 +27,10 @@ export default function Navbar({ title, toggle, user, notifications, read, logou
         </button>
         <button onClick={() => set(menu === "profile" ? "" : "profile")}>
           {user.image ? <img src={user.image} alt="" /> : <b className="avatar">{user.name[0]}</b>}
-          <span className="hidden sm:block">{user.name}</span>
+          <span className="hidden sm:block text-left">
+            {user.name}
+            <p>{user.role}</p>
+          </span>
           <FiChevronDown />
         </button>
       </div>

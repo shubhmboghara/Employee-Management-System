@@ -21,7 +21,7 @@ import { employeeForm } from "../Employees/Employees"
 import { applyLeave } from "../Leaves/Leaves"
 import { Punch } from "../Attendance/Attendance"
 import { downloadSlip } from "../../api/salaryApi"
-const colors = ["#07845b", "#edb368", "#819cdb", "#a5cda3", "#be90b5", "#55b9be"]
+const colors = ["#4964ef", "#ff906e", "#a18aec", "#50c9c5", "#f5c56c", "#859ab6"]
 function Clock() {
   const [date, set] = useState(new Date())
   useEffect(() => {
@@ -142,7 +142,7 @@ function Trends({ weekly, monthly }) {
             />
             <Tooltip
               contentStyle={{ background: "var(--card)", borderRadius: 12 }}
-              cursor={{ fill: "#92ac9522" }}
+              cursor={{ fill: "#8995b522" }}
             />
             {weekly ? (
               ["Present", "Absent", "Leave"].map((key, i) => (
@@ -161,7 +161,7 @@ function Trends({ weekly, monthly }) {
                 dataKey="Payroll"
                 stroke={colors[0]}
                 strokeWidth={3}
-                fill="#10b98126"
+                fill="#4964ef22"
                 isAnimationActive={false}
               />
             )}
@@ -207,11 +207,15 @@ export default function Dashboard(props) {
   const month = admin ? [] : attendanceRows(props, today.slice(0, 7) + "-01", today)
   return (
     <>
-      <section className="hero">
-        <Clock />
-        <h1>Welcome back, {user.name.split(" ")[0]}</h1>
+      <section className="overview">
+        <div>
+          <h1>{admin ? "Workforce overview" : "Welcome back, " + user.name.split(" ")[0]}</h1>
+          <Clock />
+        </div>
         {admin ? (
-          <button onClick={() => employeeForm(props)}>＋ Add employee</button>
+          <button className="primary" onClick={() => employeeForm(props)}>
+            ＋ Add employee
+          </button>
         ) : (
           <div>
             {user.employeeId} · {user.designation.name} · {user.department.name}

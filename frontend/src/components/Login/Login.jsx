@@ -22,18 +22,22 @@ export default function Login() {
     )
   }
   return (
-    <main className="min-h-dvh grid place-items-center p-5">
+    <main className="signin">
+      <div className="atrium" aria-hidden="true">
+        <Brand />
+      </div>
       <motion.section
         initial={{ opacity: 0, y: 15, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="panel w-full max-w-md glow-emerald-subtle"
+        className="credentials"
       >
         <Brand />
-        <h1 className="mt-9">{title}</h1>
+        <div className="eyebrow">Employee portal</div>
+        <h1 className="mt-3">{title}</h1>
         <p className="mb-6">
           {note ||
             (login
-              ? "Sign in to your employee workspace."
+              ? "Sign in with your work email to continue."
               : "Use your work email for activation or recovery.")}
         </p>
         <Form
