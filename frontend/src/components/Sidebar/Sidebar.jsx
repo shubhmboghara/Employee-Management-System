@@ -1,12 +1,5 @@
 import { NavLink } from "react-router-dom"
 import { FiLogOut, FiX } from "react-icons/fi"
-const sections = {
-  "/": "Overview",
-  "/employees": "People",
-  "/attendance": "Operations",
-  "/announcements": "Company",
-  "/settings": "Account",
-}
 export const Brand = () => (
   <div className="brand">
     <span className="logo">
@@ -35,8 +28,12 @@ export default function Sidebar({ links, open, close, logout }) {
         </div>
 
         {links.map(([path, name, Icon]) => (
-          <div key={path}>
-            {sections[path] && <small>{sections[path]}</small>}
+          <div
+            key={path}
+            className={
+              ["/attendance", "/announcements", "/settings"].includes(path) ? "nav-group" : ""
+            }
+          >
             <NavLink to={path} onClick={close}>
               <Icon />
               {name}

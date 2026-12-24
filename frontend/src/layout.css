@@ -1,25 +1,29 @@
 @layer base {
   :root {
     --card: white;
-    --line: #e6e6e6;
-    --muted: #666666;
-    --accent: #111111;
-    --soft: #f5f5f5;
+    --brand: #5c4cd9;
+    --tint: #f0efff;
+    --line: #e6e8ef;
+    --muted: #646c80;
+    --accent: #191d31;
+    --soft: #f6f7fb;
     color-scheme: light;
     font-family: "DM Sans Variable", "Segoe UI", Arial, sans-serif;
     font-size: 15px;
   }
   .dark {
-    --card: #161616;
-    --line: #333333;
-    --muted: #bbbbbb;
+    --card: #1a1d2b;
+    --brand: #afa6ff;
+    --tint: #302d52;
+    --line: #313647;
+    --muted: #aab1c5;
     --accent: #fafafa;
-    --soft: #252525;
+    --soft: #292e40;
     color-scheme: dark;
   }
   body {
     color-scheme: inherit;
-    color: #111111;
+    color: #191d31;
   }
   .dark body {
     color: #fafafa;
@@ -57,7 +61,7 @@
     font-weight: 600;
     font-size: 0.91rem;
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: 13px;
     transition: 0.18s;
   }
   button,
@@ -94,7 +98,7 @@
     display: block;
     width: 100%;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 13px;
     background: var(--card);
     padding: 11px;
     font-size: 0.94rem;
@@ -161,18 +165,18 @@
     object-fit: cover;
   }
   .primary {
-    color: var(--card);
-    background: var(--accent);
+    color: white;
+    background: #6253da;
   }
 
   .primary:hover {
-    background: color-mix(in srgb, var(--accent) 85%, var(--card));
+    background: #4d40bd;
   }
   dialog {
     background: var(--card);
     color: inherit;
     padding: 26px;
-    border-radius: 10px;
+    border-radius: 13px;
     margin: auto;
     width: min(530px, 94%);
     max-height: 90dvh;
@@ -185,7 +189,7 @@
   aside {
     position: fixed;
     inset: 0 auto 0 0;
-    width: 238px;
+    width: 216px;
     overflow: auto;
     display: flex;
     flex-direction: column;
@@ -204,7 +208,7 @@
   aside a,
   aside > button {
     justify-content: flex-start;
-    padding: 9px 14px;
+    padding: 10px 12px;
     gap: 13px;
     color: var(--muted);
     font-weight: 550;
@@ -223,7 +227,7 @@
     z-index: 5;
   }
   .workspace {
-    margin-left: 238px;
+    margin-left: 216px;
     transition: margin 0.24s;
   }
   .compact aside {
@@ -265,7 +269,7 @@
   .panel {
     background: var(--card);
     padding: 22px;
-    border-radius: 10px;
+    border-radius: 13px;
     box-shadow: 0 3px 10px #00000004;
     border: 1px solid var(--line);
     min-width: 0;
@@ -314,8 +318,8 @@
     font-weight: 400;
   }
   .metric span {
-    background: var(--soft);
-    color: var(--accent);
+    background: var(--tint);
+    color: var(--brand);
     padding: 9px;
     border-radius: 11px;
     font-size: 18px;
@@ -324,6 +328,7 @@
     grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
   }
   .distribution {
+    min-height: 224px;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -332,7 +337,7 @@
     padding-top: 15px;
   }
   .dark .recharts-cartesian-axis-tick-value {
-    fill: #bbbbbb;
+    fill: #aab1c5;
   }
   .distribution strong {
     position: absolute;
@@ -341,13 +346,7 @@
     place-items: center;
     font-size: 1.65rem;
   }
-  .payroll {
-    position: absolute;
-    top: 51px;
-    left: 24px;
-    font-size: 0.78rem;
-    z-index: 1;
-  }
+
   .item {
     border-bottom: 1px solid var(--line);
     padding: 12px 0;
@@ -400,7 +399,7 @@
     bottom: 25px;
     right: 20px;
     max-width: 90%;
-    background: #111111;
+    background: #191d31;
     color: white;
     padding: 14px 20px;
     border-radius: 12px;
@@ -450,10 +449,6 @@
     .panel {
       padding: 16px;
     }
-    .payroll {
-      top: 44px;
-      left: 17px;
-    }
   }
   @media (max-width: 560px) {
     .content {
@@ -489,6 +484,7 @@
       min-height: 42px;
     }
     .distribution {
+      min-height: 224px;
       gap: 7px;
     }
     .calendar {
@@ -550,8 +546,9 @@
     letter-spacing: -0.055em;
   }
   .brand .logo {
-    background: none;
-    color: var(--accent);
+    background: var(--tint);
+    border-radius: 10px;
+    color: var(--brand);
   }
   aside {
     background: var(--card);
@@ -560,19 +557,9 @@
     border-right: 1px solid var(--line);
   }
   aside .brand {
-    margin-bottom: 6px;
+    margin-bottom: 24px;
   }
-  aside small {
-    display: block;
-    letter-spacing: 0.16em;
-    font-size: 0.69rem;
-    font-weight: 750;
-    text-transform: uppercase;
-  }
-  aside small {
-    color: var(--muted);
-    margin: 19px 14px 6px;
-  }
+
   aside a,
   aside button {
     color: var(--muted);
@@ -589,8 +576,8 @@
     color: var(--accent);
   }
   aside a.active {
-    background: var(--accent);
-    color: var(--card);
+    background: var(--tint);
+    color: var(--brand);
     font-weight: 600;
   }
   aside > button {
@@ -618,7 +605,7 @@
     font-size: 0.9rem;
   }
   .overview h1 {
-    color: #111111;
+    color: #191d31;
     font-size: 1.9rem;
     margin-bottom: 3px;
   }
@@ -631,10 +618,12 @@
     border-radius: 8px;
   }
   h2 {
-    font-size: 1.13rem;
+    font-size: 1.09rem;
     font-weight: 690;
   }
   .metric .row {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
     font-size: 0.94rem;
     color: var(--muted);
   }
@@ -644,18 +633,18 @@
   }
   .metric:hover {
     background: var(--card);
-    border-color: var(--accent);
+    border-color: var(--brand);
   }
   .panel {
-    box-shadow: none;
+    box-shadow: 0 2px 5px #20214b05;
   }
   th {
-    background: #f5f5f5;
+    background: #f6f7fb;
     font-size: 0.8rem;
     letter-spacing: 0.025em;
   }
   .dark th {
-    background: #252525;
+    background: #292e40;
   }
   th button {
     font-weight: 650;
@@ -675,7 +664,12 @@
     background: var(--card);
   }
   .credentials {
-    width: min(390px, 85%);
+    width: min(438px, 94%);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 10px 48px #252b590a;
+    padding: clamp(20px, 4vw, 36px);
+    background: var(--card);
     margin: auto;
     padding-block: 36px;
   }
@@ -722,6 +716,195 @@
   @media (max-width: 375px) {
     .metric span {
       display: none;
+    }
+  }
+}
+@layer base {
+  .nav-group {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  aside a svg {
+    font-size: 17px;
+  }
+  aside a {
+    font-size: 0.9rem;
+  }
+  header {
+    height: 65px;
+  }
+  header .avatar,
+  .avatar {
+    background: var(--tint);
+    color: var(--brand);
+  }
+  header i {
+    background: #7565ef;
+  }
+  .overview h1 {
+    font-size: clamp(1.5rem, 2.3vw, 2rem);
+    font-weight: 670;
+  }
+  .metric strong {
+    display: block;
+    line-height: 1.25;
+    margin: 10px 0 4px;
+  }
+  .metric:nth-child(2) span {
+    background: #e2f7f0;
+    color: #138267;
+  }
+  .metric:nth-child(3) span {
+    background: #fff1de;
+    color: #b46513;
+  }
+  .metric:nth-child(4) span {
+    background: #e9f1ff;
+    color: #446cc5;
+  }
+  .metric span {
+    padding: 7px;
+    border-radius: 8px;
+  }
+  .legend {
+    display: flex;
+    gap: 12px;
+    font-size: 0.8rem;
+  }
+  .distribution strong {
+    text-align: center;
+    line-height: 1.28;
+    font-weight: 650;
+  }
+  .distribution strong p {
+    font-size: 0.78rem;
+    font-weight: 450;
+  }
+  .distribution .grow {
+    font-weight: 650;
+    font-size: 0.89rem;
+  }
+  .distribution .row {
+    padding: 7px 0;
+  }
+  .distribution i {
+    margin-right: 9px;
+  }
+  .payroll {
+    font-size: 1.55rem;
+    letter-spacing: -0.04em;
+    align-items: baseline;
+    margin-top: 10px;
+  }
+  .payroll span {
+    font-size: 0.82rem;
+    letter-spacing: 0;
+    font-weight: 450;
+    color: var(--muted);
+  }
+  .progress-row {
+    margin-top: 22px;
+    font-size: 0.91rem;
+  }
+  .progress-row span {
+    color: var(--muted);
+  }
+  .track {
+    margin-top: 9px;
+    background: var(--soft);
+    height: 9px;
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  .track div {
+    height: 100%;
+    border-radius: 20px;
+  }
+  .balance {
+    display: flex;
+    margin-top: 14px;
+  }
+  .balance > div {
+    flex: 1;
+    text-align: center;
+    text-transform: capitalize;
+  }
+  .balance > div + div {
+    border-left: 1px solid var(--line);
+  }
+  .balance strong {
+    font-size: 1.5rem;
+    letter-spacing: -0.04em;
+  }
+  .pairs .panel:has(> .row:only-child) {
+    display: grid;
+    align-content: center;
+  }
+  .badge.Active,
+  .badge.Present,
+  .badge.Paid,
+  .badge.Completed,
+  .badge.Approved {
+    background: #e4f8ef;
+    color: #14664f;
+    border-color: transparent;
+  }
+  .badge.Pending,
+  .badge.Late,
+  .badge.High {
+    background: #fff1dc;
+    color: #905510;
+    border-color: transparent;
+  }
+  .badge.Overdue,
+  .badge.Rejected,
+  .badge.Absent,
+  .badge.Urgent {
+    background: #ffe9ef;
+    color: #a12b42;
+    border-color: transparent;
+  }
+  .badge.In {
+    background: var(--tint);
+    color: var(--brand);
+    border-color: transparent;
+  }
+  .credentials .brand {
+    margin-bottom: 28px;
+  }
+  .credentials button:not(.primary) {
+    color: var(--brand);
+  }
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--brand);
+  }
+  @media (max-width: 560px) {
+    .metric .row {
+      gap: 6px;
+      font-size: 0.81rem;
+    }
+    .metric span {
+      padding: 4px;
+      font-size: 14px;
+    }
+    .metric strong {
+      margin-top: 6px;
+    }
+    .distribution {
+      min-height: 0;
+    }
+    .legend {
+      gap: 8px;
+    }
+    .tools {
+      gap: 6px;
+    }
+    .credentials button:not(.primary) {
+      font-size: 0.81rem;
+      padding-inline: 6px;
     }
   }
 }

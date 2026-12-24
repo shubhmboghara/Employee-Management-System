@@ -13,7 +13,7 @@ import {
   AreaChart,
   Area,
 } from "recharts"
-import { FiUsers, FiClock, FiCalendar, FiCheckSquare, FiArrowUpRight } from "react-icons/fi"
+import { FiPlus, FiUsers, FiClock, FiCalendar, FiCheckSquare, FiArrowUpRight } from "react-icons/fi"
 import { summary } from "../../utils/dashboard"
 import { attendanceRows } from "../../utils/attendance"
 import { inr, person, badge } from "../../components/Table/Table"
@@ -21,7 +21,7 @@ import { employeeForm } from "../Employees/Employees"
 import { applyLeave } from "../Leaves/Leaves"
 import { Punch } from "../Attendance/Attendance"
 import { downloadSlip } from "../../api/salaryApi"
-const colors = ["var(--accent)", "#999999", "#646464", "#c9c9c9", "#474747", "#b1b1b1"]
+const colors = ["#7164ed", "#45bba9", "#ffaf70", "#89afff", "#d395d8", "#929bb0"]
 function Clock() {
   const [date, set] = useState(new Date())
   useEffect(() => {
@@ -75,6 +75,36 @@ function List({ title, to, rows, render }) {
     </section>
   )
 }
+function Breakdown({ title, data }) {
+  const total = data.reduce((sum, row) => sum + row.value, 0)
+  return (
+    <section className="panel">
+      <div className="row">
+        <h2>{title}</h2>
+        <p>{total} total</p>
+      </div>
+      {data.map(({ name, value }, index) => (
+        <div className="progress-row" key={name}>
+          <div className="row">
+            <span>{name}</span>
+            <b>{value}</b>
+          </div>
+          <div className="track">
+            <div
+              style={{
+                width: (total ? (value / total) * 100 : 0) + "%",
+                background:
+                  title === "Task status"
+                    ? [colors[2], colors[0], colors[1]][index]
+                    : [colors[1], colors[2], colors[3], "#eb8793", colors[0]][index],
+              }}
+            />
+          </div>
+        </div>
+      ))}
+    </section>
+  )
+}
 function Ring({ data, title }) {
   const total = data.reduce((a, b) => a + b.value, 0)
   return (
@@ -86,16 +116,22 @@ function Ring({ data, title }) {
             <Pie
               data={data.map((r, i) => ({ ...r, fill: colors[i % 6] }))}
               dataKey="value"
-              innerRadius={55}
-              outerRadius={71}
-              paddingAngle={3}
+              innerRadius={54}
+              outerRadius={75}
+              paddingAngle={2}
+              cornerRadius={4}
               stroke="none"
               isAnimationActive={false}
             />
           </PieChart>
-          <strong>{total}</strong>
+          <strong>
+            <span>
+              {total}
+              <p>People</p>
+            </span>
+          </strong>
         </div>
-        <div className="grow">
+        <div className="grow min-w-32">
           {data.map((r, i) => (
             <div className="row py-1" key={i}>
               <p>
@@ -116,9 +152,9 @@ function Trends({ weekly, monthly }) {
     <section className="panel">
       <div className="row flex-wrap">
         <h2>{weekly ? "Weekly attendance" : "Salary expenses"}</h2>
-        <p>
+        <p className="legend">
           {weekly
-            ? ["Present", "Absent", "Leave"].map((k, i) => (
+            ? ["Present", "Leave", "Absent"].map((k, i) => (
                 <span key={k}>
                   <i style={{ background: colors[i] }} />
                   {k}{" "}
@@ -127,13 +163,24 @@ function Trends({ weekly, monthly }) {
             : "Last 6 months · INR"}
         </p>
       </div>
-      <div className="h-48 mt-5">
+      {monthly && (
+        <Link className="payroll" to="/salary">
+          {inr(monthly[5].Payroll)} <span>This month</span>
+        </Link>
+      )}
+      <div className={weekly ? "h-52 mt-6" : "h-44 mt-3"}>
         <ResponsiveContainer width="100%" height="100%">
-          <Chart data={weekly || monthly}>
-            <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="#88888833" />
-            <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
+          <Chart data={weekly || monthly} margin={{ left: 0, right: 10, top: 8, bottom: 0 }}>
+            <defs>
+              <linearGradient id="salaryFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={colors[0]} stopOpacity={0.23} />
+                <stop offset="100%" stopColor={colors[0]} stopOpacity={0.01} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="var(--line)" />
+            <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} tickMargin={8} />
             <YAxis
-              width={45}
+              width={weekly ? 26 : 42}
               axisLine={false}
               tickLine={false}
               allowDecimals={false}
@@ -145,13 +192,14 @@ function Trends({ weekly, monthly }) {
               cursor={{ fill: "#88888822" }}
             />
             {weekly ? (
-              ["Present", "Absent", "Leave"].map((key, i) => (
+              ["Present", "Leave", "Absent"].map((key, i) => (
                 <Bar
                   key={key}
                   dataKey={key}
                   fill={colors[i]}
-                  radius={[4, 4, 0, 0]}
-                  maxBarSize={15}
+                  stackId="attendance"
+                  radius={3}
+                  maxBarSize={32}
                   isAnimationActive={false}
                 />
               ))
@@ -160,8 +208,9 @@ function Trends({ weekly, monthly }) {
                 type="monotone"
                 dataKey="Payroll"
                 stroke={colors[0]}
-                strokeWidth={3}
-                fill="#88888822"
+                strokeWidth={2.5}
+                fill="url(#salaryFill)"
+                dot={{ r: 3, fill: colors[0], stroke: "var(--card)", strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             )}
@@ -214,7 +263,7 @@ export default function Dashboard(props) {
         </div>
         {admin ? (
           <button className="primary" onClick={() => employeeForm(props)}>
-            ＋ Add employee
+            <FiPlus /> Add employee
           </button>
         ) : (
           <div>
@@ -261,16 +310,11 @@ export default function Dashboard(props) {
           </div>
           <div className="charts">
             <Trends weekly={weekly} />
-            <Ring title="Employees by department" data={distribution} />
+            <Ring title="Team distribution" data={distribution} />
           </div>
           <div className="charts">
-            <div className="relative">
-              <Link className="payroll" to="/salary">
-                {inr(monthly[5].Payroll)} this month
-              </Link>
-              <Trends monthly={monthly} />
-            </div>
-            <Ring title="Task status" data={stages} />
+            <Trends monthly={monthly} />
+            <Breakdown title="Task status" data={stages} />
           </div>
           <div className="pairs">
             <List
@@ -341,17 +385,22 @@ export default function Dashboard(props) {
             </section>
             <section className="panel">
               <h2>Leave balance</h2>
-              {balances[0]?.casual} casual · {balances[0]?.sick} sick · {balances[0]?.paid} paid
+              <div className="balance">
+                {["casual", "sick", "paid"].map((key) => (
+                  <div key={key}>
+                    <strong>{balances[0]?.[key] ?? 0}</strong>
+                    <p>{key}</p>
+                  </div>
+                ))}
+              </div>
             </section>
-            <section className="panel">
-              <h2>Attendance this month</h2>
-              {["Present", "Late", "Half Day", "Absent", "On Leave"].map((s) => (
-                <div className="item row" key={s}>
-                  <span>{s}</span>
-                  <b>{month.filter((r) => r.status === s).length}</b>
-                </div>
-              ))}
-            </section>
+            <Breakdown
+              title="Attendance this month"
+              data={["Present", "Late", "Half Day", "Absent", "On Leave"].map((name) => ({
+                name,
+                value: month.filter((row) => row.status === name).length,
+              }))}
+            />
             <List
               title={"My tasks · " + stages[0].value + " pending"}
               to="/tasks"
