@@ -551,10 +551,19 @@
     color: var(--brand);
   }
   aside {
-    background: var(--card);
-    color: var(--accent);
+    --line: #292929;
+    --accent: #fff;
+    --muted: #ededed;
+    --soft: #1c1c1c;
+    --tint: #fff;
+    --brand: #000;
+    background: #000;
+    color: #fff;
     gap: 2px;
     border-right: 1px solid var(--line);
+  }
+  aside a.active:focus-visible {
+    outline-color: white;
   }
   aside .brand {
     margin-bottom: 24px;
