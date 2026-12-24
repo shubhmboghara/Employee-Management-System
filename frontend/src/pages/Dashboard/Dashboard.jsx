@@ -21,7 +21,7 @@ import { employeeForm } from "../Employees/Employees"
 import { applyLeave } from "../Leaves/Leaves"
 import { Punch } from "../Attendance/Attendance"
 import { downloadSlip } from "../../api/salaryApi"
-const colors = ["#4964ef", "#ff906e", "#a18aec", "#50c9c5", "#f5c56c", "#859ab6"]
+const colors = ["var(--accent)", "#999999", "#646464", "#c9c9c9", "#474747", "#b1b1b1"]
 function Clock() {
   const [date, set] = useState(new Date())
   useEffect(() => {
@@ -130,7 +130,7 @@ function Trends({ weekly, monthly }) {
       <div className="h-48 mt-5">
         <ResponsiveContainer width="100%" height="100%">
           <Chart data={weekly || monthly}>
-            <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="#8c9a9033" />
+            <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="#88888833" />
             <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
             <YAxis
               width={45}
@@ -142,7 +142,7 @@ function Trends({ weekly, monthly }) {
             />
             <Tooltip
               contentStyle={{ background: "var(--card)", borderRadius: 12 }}
-              cursor={{ fill: "#8995b522" }}
+              cursor={{ fill: "#88888822" }}
             />
             {weekly ? (
               ["Present", "Absent", "Leave"].map((key, i) => (
@@ -161,7 +161,7 @@ function Trends({ weekly, monthly }) {
                 dataKey="Payroll"
                 stroke={colors[0]}
                 strokeWidth={3}
-                fill="#4964ef22"
+                fill="#88888822"
                 isAnimationActive={false}
               />
             )}

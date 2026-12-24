@@ -16,7 +16,7 @@ export const Brand = () => (
           stroke="currentColor"
           strokeWidth="4.5"
         />
-        <circle cx="16" cy="24" r="3" fill="#ffb584" />
+        <circle cx="16" cy="24" r="3" fill="currentColor" />
       </svg>
     </span>
     Grove

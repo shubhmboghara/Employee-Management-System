@@ -9,7 +9,7 @@ export default function Login() {
     [note, message] = useState("")
   const login = mode === "login",
     reset = mode === "reset-password"
-  const title = login ? "Welcome back" : reset ? "Verify your email" : "Request a code"
+  const title = login ? "Sign in" : reset ? "Verify your email" : "Request a code"
   async function submit(data) {
     await auth(mode, data)
     if (login) return location.replace("/")
@@ -23,16 +23,13 @@ export default function Login() {
   }
   return (
     <main className="signin">
-      <div className="atrium" aria-hidden="true">
-        <Brand />
-      </div>
       <motion.section
         initial={{ opacity: 0, y: 15, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         className="credentials"
       >
         <Brand />
-        <div className="eyebrow">Employee portal</div>
+
         <h1 className="mt-3">{title}</h1>
         <p className="mb-6">
           {note ||

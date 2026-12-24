@@ -1,28 +1,28 @@
 @layer base {
   :root {
     --card: white;
-    --line: #e4e7f1;
-    --muted: #67718b;
-    --accent: #3953da;
-    --soft: #edf0ff;
+    --line: #e6e6e6;
+    --muted: #666666;
+    --accent: #111111;
+    --soft: #f5f5f5;
     color-scheme: light;
     font-family: "DM Sans Variable", "Segoe UI", Arial, sans-serif;
     font-size: 15px;
   }
   .dark {
-    --card: #1a2033;
-    --line: #303850;
-    --muted: #abb6cf;
-    --accent: #a1afff;
-    --soft: #282f52;
+    --card: #161616;
+    --line: #333333;
+    --muted: #bbbbbb;
+    --accent: #fafafa;
+    --soft: #252525;
     color-scheme: dark;
   }
   body {
     color-scheme: inherit;
-    color: #18203c;
+    color: #111111;
   }
   .dark body {
-    color: #f4f6ff;
+    color: #fafafa;
   }
   h1 {
     font-size: 1.74rem;
@@ -161,18 +161,18 @@
     object-fit: cover;
   }
   .primary {
-    color: white;
-    background: #3953da;
+    color: var(--card);
+    background: var(--accent);
   }
 
   .primary:hover {
-    background: #263ab0;
+    background: color-mix(in srgb, var(--accent) 85%, var(--card));
   }
   dialog {
     background: var(--card);
     color: inherit;
     padding: 26px;
-    border-radius: 14px;
+    border-radius: 10px;
     margin: auto;
     width: min(530px, 94%);
     max-height: 90dvh;
@@ -180,7 +180,7 @@
   }
   dialog::backdrop,
   .overlay {
-    background: #0b143080;
+    background: #00000080;
   }
   aside {
     position: fixed;
@@ -265,8 +265,8 @@
   .panel {
     background: var(--card);
     padding: 22px;
-    border-radius: 14px;
-    box-shadow: 0 3px 10px #101c4004;
+    border-radius: 10px;
+    box-shadow: 0 3px 10px #00000004;
     border: 1px solid var(--line);
     min-width: 0;
     overflow-wrap: anywhere;
@@ -280,13 +280,13 @@
     max-height: 60vh;
     overflow: auto;
     max-width: 90%;
-    box-shadow: 0 12px 36px #111e431c;
+    box-shadow: 0 12px 36px #0000001c;
   }
   i {
     display: inline-block;
     width: 8px;
     height: 8px;
-    background: #fd826a;
+    background: var(--accent);
     border-radius: 50%;
     margin-right: 6px;
   }
@@ -320,18 +320,6 @@
     border-radius: 11px;
     font-size: 18px;
   }
-  .metric:nth-child(2) span {
-    background: #e1edff;
-    color: #3b66ab;
-  }
-  .metric:nth-child(3) span {
-    background: #fff1dc;
-    color: #9c6211;
-  }
-  .metric:nth-child(4) span {
-    background: #eee8fc;
-    color: #7652ae;
-  }
   .charts {
     grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
   }
@@ -344,7 +332,7 @@
     padding-top: 15px;
   }
   .dark .recharts-cartesian-axis-tick-value {
-    fill: #b4beda;
+    fill: #bbbbbb;
   }
   .distribution strong {
     position: absolute;
@@ -369,9 +357,10 @@
   }
   .badge {
     display: inline-block;
-    background: #ddf7f1;
-    color: #146b58;
-    border-radius: 20px;
+    background: var(--soft);
+    color: var(--accent);
+    border: 1px solid var(--line);
+    border-radius: 6px;
     padding: 4px 9px;
     font-size: 0.79rem;
     font-weight: 600;
@@ -380,8 +369,8 @@
   .Late,
   .Medium,
   .Half {
-    background: #fff0d4;
-    color: #884909;
+    background: var(--soft);
+    color: var(--accent);
   }
   .Absent,
   .Rejected,
@@ -389,26 +378,29 @@
   .High,
   .Overdue,
   .Inactive {
-    background: #ffe5e2;
-    color: #ae352f;
+    background: var(--accent);
+    color: var(--card);
   }
   .In,
   .Holiday,
   .On,
   .Weekly,
   .Cancelled {
-    background: #e5edff;
-    color: #345191;
+    background: var(--soft);
+    color: var(--accent);
   }
   [role="alert"] {
-    color: #df544e;
+    color: var(--accent);
+    font-weight: 650;
+    border-left: 3px solid currentColor;
+    padding-left: 10px;
   }
   [role="status"] {
     position: fixed;
     bottom: 25px;
     right: 20px;
     max-width: 90%;
-    background: #17214d;
+    background: #111111;
     color: white;
     padding: 14px 20px;
     border-radius: 12px;
@@ -441,7 +433,7 @@
       z-index: 15;
     }
     .overlay:hover {
-      background: #0b143080;
+      background: #00000080;
     }
   }
   @media (max-width: 780px) {
@@ -559,20 +551,18 @@
   }
   .brand .logo {
     background: none;
-    color: #8093ff;
+    color: var(--accent);
   }
   aside {
-    background: #121a37;
-    color: #fff;
-    padding: 17px 14px;
+    background: var(--card);
+    color: var(--accent);
     gap: 2px;
-    border: 0;
+    border-right: 1px solid var(--line);
   }
   aside .brand {
     margin-bottom: 6px;
   }
-  aside small,
-  .eyebrow {
+  aside small {
     display: block;
     letter-spacing: 0.16em;
     font-size: 0.69rem;
@@ -580,12 +570,12 @@
     text-transform: uppercase;
   }
   aside small {
-    color: #8796be;
+    color: var(--muted);
     margin: 19px 14px 6px;
   }
   aside a,
   aside button {
-    color: #c9d1e9;
+    color: var(--muted);
     gap: 13px;
     font-weight: 500;
   }
@@ -595,16 +585,16 @@
   }
   aside a:hover,
   aside button:hover {
-    background: #222e54;
-    color: #fff;
+    background: var(--soft);
+    color: var(--accent);
   }
   aside a.active {
-    background: #4761eb;
-    color: white;
+    background: var(--accent);
+    color: var(--card);
     font-weight: 600;
   }
   aside > button {
-    border-top: 1px solid #303958;
+    border-top: 1px solid var(--line);
     border-radius: 0;
   }
   header button {
@@ -618,10 +608,6 @@
     font-weight: 450;
     font-size: 0.78rem;
   }
-  header .avatar {
-    background: #ffdfce;
-    color: #693625;
-  }
   .overview {
     display: flex;
     align-items: center;
@@ -632,7 +618,7 @@
     font-size: 0.9rem;
   }
   .overview h1 {
-    color: #141e3a;
+    color: #111111;
     font-size: 1.9rem;
     margin-bottom: 3px;
   }
@@ -641,7 +627,7 @@
   }
   .primary {
     padding: 11px 18px;
-    box-shadow: 0 2px 4px #1d2a6e20;
+    box-shadow: 0 2px 4px #00000020;
     border-radius: 8px;
   }
   h2 {
@@ -658,26 +644,18 @@
   }
   .metric:hover {
     background: var(--card);
-    border-color: #8999ff;
-  }
-  .metric:nth-child(2) span {
-    background: #d9f6f5;
-    color: #077873;
-  }
-  .metric:nth-child(3) span {
-    background: #ffebe3;
-    color: #bb522e;
+    border-color: var(--accent);
   }
   .panel {
-    box-shadow: 0 2px 5px #141f4b04;
+    box-shadow: none;
   }
   th {
-    background: #f6f7fc;
+    background: #f5f5f5;
     font-size: 0.8rem;
     letter-spacing: 0.025em;
   }
   .dark th {
-    background: #232b42;
+    background: #252525;
   }
   th button {
     font-weight: 650;
@@ -693,25 +671,8 @@
   .signin {
     min-height: 100dvh;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    place-items: center;
     background: var(--card);
-  }
-  .atrium {
-    margin: 18px;
-    border-radius: 18px;
-    background: #253ec0 url("./assets/atrium.svg") center / cover;
-    position: relative;
-    overflow: hidden;
-  }
-  .atrium .brand {
-    position: absolute;
-    top: 5%;
-    left: 7%;
-    color: white;
-    font-size: 2rem;
-  }
-  .atrium .logo {
-    color: white;
   }
   .credentials {
     width: min(390px, 85%);
@@ -719,13 +680,10 @@
     padding-block: 36px;
   }
   .credentials .brand {
-    display: none;
-  }
-  .eyebrow {
-    color: var(--accent);
+    margin-bottom: 36px;
   }
   .credentials h1 {
-    font-size: 2.55rem;
+    font-size: 2rem;
     font-weight: 700;
   }
   .credentials p {
@@ -748,31 +706,6 @@
     top: 6px;
   }
   @media (max-width: 780px) {
-    .signin {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-    .atrium {
-      margin: 12px;
-      min-height: 150px;
-      height: 25vh;
-      background-position: center 49%;
-    }
-    .atrium .brand {
-      display: none;
-    }
-    .credentials {
-      margin: 0 auto auto;
-      padding-block: 24px;
-    }
-    .credentials .brand {
-      display: flex;
-      margin-bottom: 28px;
-    }
-    .credentials .eyebrow {
-      display: none;
-    }
     .credentials h1 {
       font-size: 2rem;
     }

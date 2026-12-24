@@ -101,7 +101,6 @@ export default function Skeleton({ path = "/", admin = true, full = false }) {
   if (path === "/login" || path === "/activate")
     return (
       <div aria-label="Loading sign in" role="group" aria-busy="true" className="signin">
-        <div className="atrium" />
         <div className="credentials space-y-6">
           <Block size="w-1/3" />
           <Block size="w-2/3 h-10" />
