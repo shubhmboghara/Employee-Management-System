@@ -1,23 +1,37 @@
 import { useState } from "react"
 import { attendance, punch } from "../../api/attendanceApi"
-import { attendanceRows, time, hours } from "../../utils/attendance"
+import { attendanceRows, time, hours, officeClosure } from "../../utils/attendance"
 import Table, { badge } from "../../components/Table/Table"
 export function Punch(props) {
   const { today, run, attendance } = props
   const entry = attendance.find((r) => r.date === today)
+  const closure =
+    props.user.joiningDate > today
+      ? "Before joining date"
+      : officeClosure(today, props.settings, props.holidays)
+  const [busy, setBusy] = useState(false)
   const action = entry ? "check-out" : "check-in"
   return (
     <div className="row">
       <div>
-        <p>Today · {entry?.status || "Not checked in"}</p>
+        <p>Today · {entry?.status || closure || "Not checked in"}</p>
         <h2>{hours(entry)} hours</h2>
       </div>
       <button
         className="primary"
-        disabled={!!entry && (!entry.checkIn || !!entry.checkOut)}
-        onClick={() => run(() => punch(action), "Attendance recorded").catch(() => {})}
+        disabled={busy || (entry ? !entry.checkIn || !!entry.checkOut : !!closure)}
+        onClick={() => {
+          setBusy(true)
+          run(() => punch(action), "Attendance recorded")
+            .catch(() => {})
+            .finally(() => setBusy(false))
+        }}
       >
-        {entry?.checkOut ? "Checked out" : entry ? "Check out" : "Check in"}
+        {entry?.checkOut
+          ? "Checked out"
+          : entry?.checkIn
+            ? "Check out"
+            : entry?.status || closure || "Check in"}
       </button>
     </div>
   )
@@ -43,7 +57,13 @@ export default function Attendance(props) {
         "endTime:time:Check out:optional",
         "reason:textarea",
       ],
-      initial: row ? { ...row, startTime: time(row.checkIn), endTime: time(row.checkOut) } : {},
+      initial: row
+        ? {
+            ...row,
+            startTime: row.checkIn ? time(row.checkIn) : "",
+            endTime: row.checkOut ? time(row.checkOut) : "",
+          }
+        : {},
       submit: attendance.create,
     })
   }
@@ -121,7 +141,10 @@ export default function Attendance(props) {
           reason: null,
         }}
         actions={
-          admin ? (r) => !r.leave && <button onClick={() => correct(r)}>Correct</button> : null
+          admin
+            ? (r) =>
+                r.date <= today && !r.leave && <button onClick={() => correct(r)}>Correct</button>
+            : null
         }
       />
     </>

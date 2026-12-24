@@ -1,4 +1,4 @@
-import { attendanceRows, hours, time } from "./attendance"
+import { attendanceRows, hours, time } from "./attendance.js"
 export function reportRows(data, type, from, to, department, employee, query) {
   const people = data.employees.filter(
     (e) => (!department || e.department._id === department) && (!employee || e._id === employee),

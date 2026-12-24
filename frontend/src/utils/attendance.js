@@ -6,10 +6,19 @@ export const time = (value) =>
         timeZone: "Asia/Kolkata",
       })
     : "—"
-export const hours = (row) =>
-  row?.checkIn
-    ? ((new Date(row.checkOut || Date.now()) - new Date(row.checkIn)) / 3600000).toFixed(2)
-    : "0.00"
+export function hours(row) {
+  if (!row?.checkIn) return "0.00"
+  const now = new Date()
+  if (!row.checkOut && row.date !== now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }))
+    return "Missing checkout"
+  return Math.max(0, (new Date(row.checkOut || now) - new Date(row.checkIn)) / 3600000).toFixed(2)
+}
+export function officeClosure(date, settings, holidays) {
+  if (holidays.some((h) => h.date === date)) return "Holiday"
+  if (settings.weeklyOff.split(",").includes(String(new Date(date).getUTCDay())))
+    return "Weekly Off"
+  return ""
+}
 export function attendanceRows(
   { employees, user, admin, attendance, today, settings, holidays },
   start,
@@ -17,17 +26,11 @@ export function attendanceRows(
 ) {
   const rows = attendance.filter((r) => r.date >= start && r.date <= end)
   const taken = new Set(rows.map((r) => r.date + r.employee._id))
-  const dates = new Set(holidays.map((h) => h.date))
+
   if (!start || !end) return rows
   for (let day = new Date(start); day <= new Date(end); day.setUTCDate(day.getUTCDate() + 1)) {
     const date = day.toISOString().slice(0, 10)
-    const status = dates.has(date)
-      ? "Holiday"
-      : settings.weeklyOff.split(",").includes(String(day.getUTCDay()))
-        ? "Weekly Off"
-        : date <= today
-          ? "Absent"
-          : ""
+    const status = officeClosure(date, settings, holidays) || (date <= today ? "Absent" : "")
     for (const employee of admin ? employees : [user]) {
       if (
         status &&

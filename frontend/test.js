@@ -1,0 +1,48 @@
+import assert from "node:assert/strict"
+import { hours, attendanceRows, officeClosure } from "./src/utils/attendance.js"
+import { reportRows } from "./src/utils/reports.js"
+
+const employee = {
+  _id: "1",
+  name: "Mira",
+  employeeId: "EMP001",
+  joiningDate: "2025-01-01",
+  department: { _id: "engineering", name: "Engineering" },
+  designation: { name: "Developer" },
+  active: true,
+}
+const row = {
+  employee,
+  date: "2025-01-02",
+  checkIn: "2025-01-02T09:00:00+05:30",
+  status: "Present",
+}
+const data = {
+  employees: [employee],
+  settings: { weeklyOff: "0,6" },
+  holidays: [{ date: "2025-01-03" }],
+  today: "2025-01-05",
+  attendance: [row],
+  salary: [{ employee, month: "2025-01", net: 100 }],
+  tasks: [{ employee, title: "Review", deadline: "2025-01-02" }],
+  leaves: [{ employee, start: "2024-12-31", end: "2025-01-01" }],
+}
+assert.equal(hours(row), "Missing checkout")
+assert.equal(hours({ ...row, checkOut: "2025-01-02T17:30:00+05:30" }), "8.50")
+assert.equal(officeClosure("2025-01-03", data.settings, data.holidays), "Holiday")
+assert.equal(officeClosure("2025-01-04", data.settings, data.holidays), "Weekly Off")
+assert.deepEqual(
+  attendanceRows({ ...data, admin: false, user: employee }, "2025-01-01", data.today).map(
+    (r) => r.status,
+  ),
+  ["Weekly Off", "Weekly Off", "Holiday", "Present", "Absent"],
+)
+for (const type of ["employees", "departments", "attendance", "salary", "tasks", "leaves"]) {
+  const rows = (dept, id, query) =>
+    reportRows(data, type, "2025-01-01", data.today, dept, id, query)
+  assert.equal(rows("engineering", "1", "mira").length, type === "attendance" ? 5 : 1)
+  assert.equal(rows("other", "", "").length, 0)
+  assert.equal(rows("", "other", "").length, 0)
+  assert.equal(rows("", "", "unmatched").length, 0)
+}
+console.log("PASS working hours, calendar and all six report filters")

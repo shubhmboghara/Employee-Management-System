@@ -72,6 +72,16 @@ try {
   const department = (await call(admin, "/departments", "POST", { name: "Sales" }, 201))._id
   const designation = (await call(admin, "/designations", "POST", { name: "Associate" }, 201))._id
   await Settings.create({ _id: "office", weeklyOff: String((new Date(day).getUTCDay() + 1) % 7) })
+  const weeklyOff = String((new Date(day).getUTCDay() + 1) % 7)
+  const schedule = { startTime: "09:00", endTime: "18:00", weeklyOff }
+  await call(admin, "/settings", "PATCH", { ...schedule, endTime: "08:00" }, 400)
+  assert.equal((await call(admin, "/settings", "PATCH", schedule)).startTime, "09:00")
+  const extra = await call(admin, "/departments", "POST", { name: "Temporary" }, 201)
+  await call(admin, "/departments/" + extra._id, "PATCH", { name: "Archived" })
+  await call(admin, "/departments/" + extra._id, "DELETE")
+  const job = await call(admin, "/designations", "POST", { name: "Intern" }, 201)
+  await call(admin, "/designations/" + job._id, "PATCH", { name: "Trainee" })
+  await call(admin, "/designations/" + job._id, "DELETE")
   const accounts = []
   for (const i of [1, 2]) {
     let otp
@@ -119,11 +129,33 @@ try {
   })
   assert.equal(profile.basicSalary, 30000)
   assert.equal(profile.role, "Employee")
+  await call(admin, "/designations/" + designation, "DELETE", undefined, 409)
+  const holiday = await call(admin, "/holidays", "POST", { date: day, title: "Company day" }, 201)
+  await call(token, "/attendance/check-in", "POST", {}, 400)
+  await call(admin, "/holidays/" + holiday._id, "PATCH", {
+    title: "Rescheduled",
+    date: shift(day, 7),
+  })
+  assert.equal((await call(token, "/holidays"))[0].title, "Rescheduled")
+  await call(admin, "/holidays/" + holiday._id, "DELETE")
+  console.log("PASS settings, directories and holiday closure")
   await call(token, "/attendance/check-out", "POST", {}, 409)
   await call(token, "/attendance/check-in", "POST", {}, 201)
   await call(token, "/attendance/check-in", "POST", {}, 409)
   await call(token, "/attendance/check-out", "POST", {})
   await call(token, "/attendance/check-out", "POST", {}, 409)
+  const correction = {
+    employee,
+    date: day,
+    reason: "Clock error",
+    status: "Present",
+    startTime: "09:00",
+    endTime: "17:00",
+  }
+  await call(token, "/attendance", "POST", correction, 403)
+  await call(admin, "/attendance", "POST", { ...correction, endTime: "08:00" }, 400)
+  const corrected = await call(admin, "/attendance", "POST", correction)
+  assert.equal(Date.parse(corrected.checkOut) - Date.parse(corrected.checkIn), 8 * 3600000)
   const upload = new FormData()
   upload.append("photo", new Blob(["invalid"], { type: "image/png" }), "wrong.png")
   assert.equal(
@@ -150,6 +182,21 @@ try {
   assert.equal((await Leave.findById(conflict._id)).status, "Pending")
   assert.equal((await LeaveBalance.findOne({ employee })).paid, 13)
   console.log("PASS leave overlap, approval, rollback and synchronization")
+  await call(admin, "/leaves/" + conflict._id, "PATCH", { status: "Rejected" }, 400)
+  await call(admin, "/leaves/" + conflict._id, "PATCH", {
+    status: "Rejected",
+    feedback: "Worked today",
+  })
+  const cancel = await call(
+    token,
+    "/leaves",
+    "POST",
+    { ...request, start: shift(day, 6), end: shift(day, 6) },
+    201,
+  )
+  await call(token, "/leaves/" + cancel._id, "PATCH", { status: "Cancelled" })
+  await call(admin, "/balances/" + employee, "PATCH", { casual: 7, sick: 6, paid: 10 })
+  assert.equal((await call(token, "/balances"))[0].paid, 10)
   const pay = { employee, month: day.slice(0, 7), allowances: 2300, bonus: 1000, deductions: 800 }
   const salary = await call(admin, "/salary", "POST", pay, 201)
   assert.equal(salary.net, 32500)
@@ -173,6 +220,17 @@ try {
   })
   assert.equal(done.employee, employee)
   assert.equal(done.status, "Completed")
+  await call(admin, "/employees/" + employee, "PATCH", { basicSalary: 35000 })
+  const report = await call(admin, "/reports")
+  assert.equal(report.salary[0].basicSalary, 30000)
+  assert.equal(report.employees.find((e) => e._id === employee).basicSalary, 35000)
+  assert.equal(report.tasks[0].status, "Completed")
+  await call(admin, "/tasks/" + task._id, "PATCH", { priority: "Urgent" })
+  await call(admin, "/tasks/" + task._id, "DELETE")
+  assert.equal((await call(token, "/tasks")).length, 0)
+  console.log(
+    "PASS correction, cancellation, rejection, balances, salary snapshot, reports and task edits",
+  )
   const other = await call(b.accessToken, "/dashboard")
   for (const key of ["salary", "attendance", "leaves", "tasks", "notifications"])
     assert.equal(other[key].length, 0)
@@ -206,6 +264,19 @@ try {
   })
   await call(changed.accessToken, "/auth/logout", "POST", {})
   await call("", "/auth/refresh-token", "POST", {}, 401, changed.cookie)
+  let resetCode
+  const output = console.info
+  try {
+    console.info = (email, text) => {
+      resetCode = text.match(/\d{6}/)[0]
+    }
+    await call("", "/auth/forgot-password", "POST", { email: b.user.email })
+  } finally {
+    console.info = output
+  }
+  await call("", "/auth/reset-password", "POST", { email: b.user.email, password, otp: resetCode })
+  await login(b.user.email)
+  console.log("PASS password recovery using local OTP delivery")
   console.log(
     "PASS salary, PDF, tasks, isolation, deactivation, notifications, password change and logout",
   )

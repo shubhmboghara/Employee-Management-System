@@ -5,16 +5,25 @@ import { label } from "../../components/Form/Form"
 export default function Reports(props) {
   const [data, set] = useState(props),
     [type, choose] = useState("employees"),
-    [from, start] = useState(props.employees.map((e) => e.joiningDate).sort()[0] || props.today),
-    [to, end] = useState(props.today),
+    [ranges, setRanges] = useState({}),
     [dept, department] = useState(""),
     [id, employee] = useState(""),
     [query, search] = useState("")
+  const earliest = props.employees
+    .map((e) => e.joiningDate)
+    .concat(props.today)
+    .sort()[0]
+  const { from, to } = ranges[type] ?? {
+    from: type === "attendance" ? props.today.slice(0, 7) + "-01" : earliest,
+    to: props.today,
+  }
+  const setRange = (change) =>
+    setRanges((previous) => ({ ...previous, [type]: { from, to, ...change } }))
   useEffect(() => {
     getReports()
       .then(set)
       .catch((e) => props.notify(e.message))
-  }, [])
+  }, [props.employees])
   const valid =
     from &&
     to &&
@@ -26,13 +35,7 @@ export default function Reports(props) {
       <div className="tools">
         <label>
           Report
-          <select
-            value={type}
-            onChange={(e) => {
-              choose(e.target.value)
-              if (e.target.value === "attendance") start(to.slice(0, 7) + "-01")
-            }}
-          >
+          <select value={type} onChange={(e) => choose(e.target.value)}>
             {["employees", "attendance", "leaves", "salary", "departments", "tasks"].map((t) => (
               <option value={t} key={t}>
                 {label(t)}
@@ -42,11 +45,11 @@ export default function Reports(props) {
         </label>
         <label>
           From
-          <input type="date" value={from} onChange={(e) => start(e.target.value)} />
+          <input type="date" value={from} onChange={(e) => setRange({ from: e.target.value })} />
         </label>
         <label>
           To
-          <input type="date" value={to} onChange={(e) => end(e.target.value)} />
+          <input type="date" value={to} onChange={(e) => setRange({ to: e.target.value })} />
         </label>
         <label>
           Department
