@@ -1,0 +1,14 @@
+import { model, employee, date, choice, ref, statuses } from "./fields.js"
+export const Attendance = model(
+  "Attendance",
+  {
+    employee,
+    date,
+    status: choice(...statuses),
+    checkIn: Date,
+    checkOut: Date,
+    reason: String,
+    leave: { ...ref("Leave"), required: false },
+  },
+  { employee: 1, date: 1 },
+)

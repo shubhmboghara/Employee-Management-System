@@ -1,0 +1,36 @@
+import { attendanceRows } from "./attendance"
+export const previous = (today, n) =>
+  new Date(Date.parse(today) - n * 86400000).toISOString().slice(0, 10)
+export const monthAt = (today, n) =>
+  new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 - n, 1)).toISOString().slice(0, 7)
+export function summary(props) {
+  const { today, employees = [], departments = [], salary, tasks, leaves } = props
+  const week = attendanceRows(props, previous(today, 6), today)
+  const daily = (date) => {
+    const rows = week.filter((r) => r.date === date)
+    return {
+      name: new Date(date).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+      Present: rows.filter((r) => ["Present", "Late", "Half Day"].includes(r.status)).length,
+      Absent: rows.filter((r) => r.status === "Absent").length,
+      Leave: rows.filter((r) => r.status === "On Leave").length,
+    }
+  }
+  const weekly = Array.from({ length: 7 }, (_, i) => daily(previous(today, 6 - i)))
+  const distribution = departments.map((d) => ({
+    name: d.name,
+    value: employees.filter((e) => e.department._id === d._id).length,
+  }))
+  const monthly = Array.from({ length: 6 }, (_, i) => {
+    const month = monthAt(today, 5 - i)
+    return {
+      name: new Date(month + "-01").toLocaleDateString("en-US", { month: "short" }),
+      Payroll: salary.filter((r) => r.month === month).reduce((sum, r) => sum + r.net, 0),
+    }
+  })
+  const stages = ["Pending", "In Progress", "Completed"].map((name) => ({
+    name,
+    value: tasks.filter((t) => t.status === name).length,
+  }))
+  const pending = leaves.filter((l) => l.status === "Pending")
+  return { weekly, distribution, monthly, stages, pending, current: weekly[6] }
+}

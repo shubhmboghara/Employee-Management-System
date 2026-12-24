@@ -1,0 +1,217 @@
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import mongoose from "mongoose"
+import app from "./src/app.js"
+import connectDB from "./src/config/db.js"
+import { User, Settings, LeaveBalance, Attendance, Leave } from "./src/models/index.js"
+import { hashPassword } from "./src/services/auth.service.js"
+import { shift, today } from "./src/utils/date.js"
+assert.equal(process.env.NODE_ENV, "development")
+assert.ok(
+  process.env.mongoDb.split("?")[0].endsWith("/ems_demo"),
+  "Tests require local ems_demo URI",
+)
+process.env.mongoDb = process.env.mongoDb.replace(
+  "/ems_demo",
+  "/ems_test_" + randomUUID().slice(0, 8),
+)
+process.env.SMTP_URL = ""
+await connectDB()
+const server = app.listen(0, "127.0.0.1")
+await new Promise((resolve) => server.once("listening", resolve))
+const base = "http://127.0.0.1:" + server.address().port + "/api"
+const call = async (token, path, method = "GET", body, status = 200, cookie = "") => {
+  const response = await fetch(base + path, {
+    method,
+    headers: {
+      "X-EMS": "1",
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + token,
+      cookie,
+    },
+    body: JSON.stringify(body),
+  })
+  const { data, message } = await response.json()
+  assert.equal(
+    response.status,
+    status,
+    method + " " + path + " " + message + " (" + response.status + ")",
+  )
+  assert.ok(
+    !JSON.stringify(data ?? null).includes('"password":') &&
+      !JSON.stringify(data ?? null).includes('"session":'),
+  )
+  if (data?.accessToken) data.cookie = response.headers.get("set-cookie").split(";")[0]
+  return data
+}
+try {
+  const day = today(),
+    password = "Test1" + randomUUID(),
+    hash = await hashPassword(password)
+  await User.create({
+    name: "Manager",
+    role: "Admin",
+    email: "admin@example.test",
+    password: hash,
+    verified: true,
+  })
+  const login = (email) => call("", "/auth/login", "POST", { email, password })
+  assert.equal((await fetch(base + "/auth/refresh-token", { method: "POST" })).status, 403)
+  assert.equal(
+    (
+      await fetch(base + "/auth/login", {
+        method: "POST",
+        headers: { Origin: "https://invalid.example", "X-EMS": "1" },
+      })
+    ).status,
+    403,
+  )
+  const first = await login("admin@example.test")
+  const admin = (await call("", "/auth/refresh-token", "POST", {}, 200, first.cookie)).accessToken
+  await call("", "/auth/refresh-token", "POST", {}, 401, first.cookie)
+  const department = (await call(admin, "/departments", "POST", { name: "Sales" }, 201))._id
+  const designation = (await call(admin, "/designations", "POST", { name: "Associate" }, 201))._id
+  await Settings.create({ _id: "office", weeklyOff: String((new Date(day).getUTCDay() + 1) % 7) })
+  const accounts = []
+  for (const i of [1, 2]) {
+    let otp
+    const email = "employee" + i + "@example.test"
+    const log = console.info
+    console.info = (recipient, text) => {
+      otp = text.match(/\d{6}/)[0]
+    }
+    try {
+      const employee = await call(
+        admin,
+        "/employees",
+        "POST",
+        {
+          email,
+          name: "Employee " + i,
+          phone: "987654321" + i,
+          department,
+          designation,
+          joiningDate: day,
+          basicSalary: 30000,
+        },
+        201,
+      )
+      assert.equal(employee.employeeId, "EMP00" + i)
+    } finally {
+      console.info = log
+    }
+    await call("", "/auth/reset-password", "POST", { email, password, otp })
+    await call("", "/auth/reset-password", "POST", { email, password, otp }, 400)
+    accounts.push(await login(email))
+  }
+  const [a, b] = accounts,
+    token = a.accessToken,
+    employee = a.user._id
+  console.log("PASS activation, refresh rotation and login")
+  await call(admin, "/departments/" + department, "DELETE", undefined, 409)
+  await call(token, "/employees", "GET", undefined, 403)
+  await call(token, "/reports", "GET", undefined, 403)
+  const profile = await call(token, "/profile", "PATCH", {
+    basicSalary: 1,
+    role: "Admin",
+    name: "Changed",
+    active: false,
+  })
+  assert.equal(profile.basicSalary, 30000)
+  assert.equal(profile.role, "Employee")
+  await call(token, "/attendance/check-out", "POST", {}, 409)
+  await call(token, "/attendance/check-in", "POST", {}, 201)
+  await call(token, "/attendance/check-in", "POST", {}, 409)
+  await call(token, "/attendance/check-out", "POST", {})
+  await call(token, "/attendance/check-out", "POST", {}, 409)
+  const upload = new FormData()
+  upload.append("photo", new Blob(["invalid"], { type: "image/png" }), "wrong.png")
+  assert.equal(
+    (
+      await fetch(base + "/profile/photo", {
+        method: "POST",
+        body: upload,
+        headers: { Authorization: "Bearer " + token, "X-EMS": "1" },
+      })
+    ).status,
+    400,
+  )
+  console.log("PASS attendance, origin checks, file rejection and restricted fields")
+  const request = { type: "Paid Leave", start: shift(day, 2), end: shift(day, 3), reason: "Travel" }
+  const leave = await call(token, "/leaves", "POST", request, 201)
+  await call(token, "/leaves", "POST", request, 409)
+  await call(b.accessToken, "/leaves/" + leave._id, "PATCH", { status: "Cancelled" }, 409)
+  await call(admin, "/leaves/" + leave._id, "PATCH", { status: "Approved" })
+  await call(admin, "/leaves/" + leave._id, "PATCH", { status: "Approved" }, 409)
+  assert.equal((await LeaveBalance.findOne({ employee })).paid, 13)
+  assert.equal(await Attendance.countDocuments({ leave: leave._id }), 2)
+  const conflict = await call(token, "/leaves", "POST", { ...request, start: day, end: day }, 201)
+  await call(admin, "/leaves/" + conflict._id, "PATCH", { status: "Approved" }, 409)
+  assert.equal((await Leave.findById(conflict._id)).status, "Pending")
+  assert.equal((await LeaveBalance.findOne({ employee })).paid, 13)
+  console.log("PASS leave overlap, approval, rollback and synchronization")
+  const pay = { employee, month: day.slice(0, 7), allowances: 2300, bonus: 1000, deductions: 800 }
+  const salary = await call(admin, "/salary", "POST", pay, 201)
+  assert.equal(salary.net, 32500)
+  await call(admin, "/salary", "POST", pay, 409)
+  await call(admin, "/salary/" + salary._id, "PATCH", {})
+  const slip = "/salary/" + salary._id + "/slip"
+  assert.ok((await call(token, slip)).startsWith("JVBER"))
+  await call(b.accessToken, slip, "GET", undefined, 404)
+  const task = await call(
+    admin,
+    "/tasks",
+    "POST",
+    { employee, title: "Review", priority: "High", deadline: day },
+    201,
+  )
+  await call(b.accessToken, "/tasks/" + task._id, "PATCH", { status: "Completed" }, 404)
+  const done = await call(token, "/tasks/" + task._id, "PATCH", {
+    employee: b.user._id,
+    status: "Completed",
+    remarks: "Done",
+  })
+  assert.equal(done.employee, employee)
+  assert.equal(done.status, "Completed")
+  const other = await call(b.accessToken, "/dashboard")
+  for (const key of ["salary", "attendance", "leaves", "tasks", "notifications"])
+    assert.equal(other[key].length, 0)
+  assert.equal(other.employees, undefined)
+  await call(admin, "/employees/" + employee, "PATCH", { active: false })
+  await call(token, "/dashboard", "GET", undefined, 401)
+  assert.equal((await call(admin, "/salary")).length, 1)
+  await call(admin, "/employees/" + employee, "PATCH", { active: true })
+  await call(token, "/dashboard", "GET", undefined, 401)
+  await login(a.user.email)
+  const note = await call(
+    admin,
+    "/announcements",
+    "POST",
+    { title: "Team meeting", message: "Friday" },
+    201,
+  )
+  const [notification] = await call(b.accessToken, "/notifications")
+  assert.equal(notification.read, false)
+  await call(b.accessToken, "/notifications/" + notification._id, "PATCH", {})
+  assert.equal((await call(b.accessToken, "/notifications"))[0].read, true)
+  await call(admin, "/announcements/" + note._id, "DELETE")
+  await call(b.accessToken, "/auth/change-password", "POST", {
+    password: "Changed9abc",
+    currentPassword: password,
+  })
+  await call(b.accessToken, "/dashboard", "GET", undefined, 401)
+  const changed = await call("", "/auth/login", "POST", {
+    email: b.user.email,
+    password: "Changed9abc",
+  })
+  await call(changed.accessToken, "/auth/logout", "POST", {})
+  await call("", "/auth/refresh-token", "POST", {}, 401, changed.cookie)
+  console.log(
+    "PASS salary, PDF, tasks, isolation, deactivation, notifications, password change and logout",
+  )
+} finally {
+  server.close()
+  if (/^ems_test_[a-f0-9]{8}$/.test(mongoose.connection.name))
+    await mongoose.connection.dropDatabase()
+  await mongoose.disconnect()
+}

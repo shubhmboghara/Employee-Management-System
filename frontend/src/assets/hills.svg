@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200">
+<defs><linearGradient id="sky"><stop stop-color="#064d39"/><stop offset="1" stop-color="#40856a"/></linearGradient><path id="pine" d="M0 0l-9 23h4l-10 19h6l-12 22h42L9 42h6L5 23h4z"/></defs>
+<path fill="url(#sky)" d="M0 0h640v200H0z"/>
+<circle cx="438" cy="80" r="44" fill="#ffdf9a"/>
+<path d="M240 165Q380 39 484 99T650 40V200H240" fill="#78ae87"/>
+<path d="M120 178Q205 90 330 116T645 58V210H120" fill="#479476"/>
+<path d="M0 200Q150 63 370 152T650 95V210H0" fill="#16674e"/>
+<g fill="#084c39"><path d="M20 200Q210 141 320 178T648 92V210H20"/><use href="#pine" x="550" y="85"/><use href="#pine" x="578" y="68"/><use href="#pine" x="514" y="112"/><use href="#pine" x="279" y="119"/><use href="#pine" x="247" y="137"/></g>
+<path d="M330 56l9 4 8-6m-37-9 6 4 6-5m182-15 8 4 7-5" fill="none" stroke="#d8efd8" stroke-width="2"/></svg>

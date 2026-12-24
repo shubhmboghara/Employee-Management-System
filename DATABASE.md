@@ -1,0 +1,24 @@
+# MongoDB relationships
+
+Mongoose models live in backend/src/models. All models have createdAt and updatedAt timestamps. ObjectId references use populate for display. Dates representing office days are validated ISO date strings. Event timestamps use BSON Date.
+
+| Model | Relationship and integrity rules |
+|---|---|
+| User | Unique normalized email and sparse unique employeeId. Employee references one Department and one Designation. Admin has neither. Password hash and session are excluded from ordinary queries. |
+| Department, Designation | Each name is unique within its collection. Both can have many employees. Even inactive employees prevent deletion. |
+| Settings | Singleton with string id office. Holds schedule and atomic employee number sequence. |
+| OTP | One record per User with HMAC digest, attempts and expiration. TTL index cleans up expired entries. Expiration is checked during verification. |
+| Attendance | Many per User. Unique pair employee and date. Optional Leave reference, timestamps and correction reason. |
+| Leave | Many per User. Inclusive dates, duration, type, reason, decision and feedback. |
+| LeaveBalance | One per Employee. Default 12 casual, 8 sick and 15 paid days. Revision writes serialize overlapping applications. |
+| Salary | Many per User. Unique pair employee and month. Name, employee ID, basic salary, adjustments and totals are historical snapshots. |
+| Task | Many per assigned User with deadline, priority, status and progress remarks. Overdue is derived from the current business date. |
+| Notification | Many per recipient User. Independent read flag for each recipient. |
+| Holiday | Unique calendar date, shared by both roles. |
+| Announcement | Company-wide title and message. Publishing creates notifications for active employees. |
+
+Employee creation allocates the employee ID and creates a balance in one transaction. Mail delivery follows commit. If delivery fails, fix SMTP and request a new code for the saved email. Avoid creating a duplicate employee.
+
+Approval conditionally changes a pending Leave, reduces the relevant balance and inserts linked Attendance days and a Notification in one transaction. Existing attendance conflicts roll back every change. A second decision cannot deduct days twice. Salary generation and task assignment similarly write their notifications in the same transaction.
+
+Deactivation invalidates the session and preserves referenced records. Employee reports and department reports filter on joining date. Task reports filter by deadline, leave reports use interval overlap and salary reports use payroll month. Department filters use current employee assignments.
