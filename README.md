@@ -2,13 +2,29 @@
 
 TYBCA Semester 6 • Full Stack Development
 
-Employee Management System (EMS) is a standalone MERN project for Admin and Employee accounts. The frontend uses React 19, Vite, Tailwind v4, Redux Toolkit, React Router, Axios, NProgress, Framer Motion, React Icons and Recharts. Express 5 and Mongoose handle the API. The project adapts Local-Vibe's folder conventions, theme slice, response utilities and service pattern.
+Employee Management System (EMS) is a standalone MERN project for **Super Admin**, **Admin**, and **Employee** accounts with **module-level RBAC**. The portals use React 19, Vite, Tailwind v4, Redux Toolkit, React Router, Axios, NProgress, Framer Motion, React Icons and Recharts. Express 5 and Mongoose handle the API. The project adapts Local-Vibe's folder conventions, response utilities and service pattern.
 
 [REST API](API.md) · [Database relationships](DATABASE.md) · [Test guide](TESTING.md)
 
+## Live deployment
+
+| Component | Host | URL |
+|---|---|---|
+| Admin Console (`admin/`) | Vercel | https://ems-admin-shubham.vercel.app |
+| Employee Portal (`frontend/`) | Vercel | https://ems-employee-shubham.vercel.app |
+| Backend API (`backend/`) | Render (Node.js) | https://ems-backend-nsna.onrender.com |
+
+Both Vercel portals proxy `/api/*` to Render via `vercel.json` rewrites so `HttpOnly; Secure; SameSite=Strict` refresh cookies stay same-origin. On Render's free tier, the API sleeps when idle—open the backend URL ~1–2 minutes before a live demo to wake it up.
+
+## Role-based access control (RBAC)
+
+- **Super Admin** (`role: "Admin"`, `isSuperAdmin: true`): Full access across every module and system setting. Can promote active, verified employees to Admin, update any regular admin's permissions instantly, and revoke/demote regular admins back to Employee. Protected from demotion or permission edits.
+- **Admin** (`role: "Admin"`, `isSuperAdmin: false`): Accesses only the modules granted in their `permissions` array (`employees`, `directory`, `attendance`, `leaves`, `salary`, `tasks`, `notices`, `reports`, `settings`). Newly promoted admins default to all modules except `settings`. Every API endpoint, dashboard snapshot, sidebar link, and route enforces these permissions.
+- **Employee** (`role: "Employee"`): Employee Portal only (own profile, attendance, leaves, salary, tasks, notices, notifications).
+
 ## Run locally
 
-Install Node.js 24 LTS with npm. Use MongoDB Atlas or MongoDB Community 8 with a replica set. Transactions protect employee creation, leave decisions and related records. Standalone MongoDB without a replica set cannot run these workflows.
+Install Node.js 24 LTS (or newer LTS) with npm. Use MongoDB Atlas or MongoDB Community 8 with a replica set. Transactions protect employee creation, leave decisions and related records. Standalone MongoDB without a replica set cannot run these workflows.
 
 For Atlas, create a database user, allow your IP address and use a connection string with the database name `ems_demo` before the query string. For a local server, run these commands in separate terminals with MongoDB and mongosh on PATH. Use an unused port or stop any conflicting local service first.
 
@@ -44,6 +60,7 @@ Run the last command twice for two independent secrets. Edit `backend/.env` loca
 | ADMIN_EMAIL, ADMIN_PASSWORD | Your initial admin credentials |
 | DEMO_PASSWORD | Shared fictional employee password for the development seed only |
 | SMTP_URL, MAIL_FROM | Nodemailer SMTP connection URL and authorized sender (optional in development) |
+| TRUST_PROXY | Set to `1` behind a reverse proxy (e.g., Render) for accurate rate limiting |
 | IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY, IMAGEKIT_URL_ENDPOINT | ImageKit API credentials and URL endpoint for employee/profile photo uploads |
 
 Passwords need at least eight characters, including a letter and number, with a maximum of 72 UTF-8 bytes. For local development without SMTP, the server prints activation and reset codes to its own terminal. Keep this terminal private. To deliver mail, configure both SMTP fields. For photo uploads, configure ImageKit and restart the backend. JPEG and PNG files up to 2 MiB are accepted.
@@ -55,7 +72,7 @@ npm run demo
 npm run dev
 ```
 
-The demo requires development mode and a database ending in `_demo`. It inserts one admin, 15 fictional employees, five departments, five designations, attendance, balances, leave requests, six months of salaries, tasks, announcements, notifications and holidays. Use `npm run seed` instead for only the initial admin. Remove seed credentials from the environment after provisioning.
+The demo requires development mode and a database ending in `_demo`. It inserts one **Super Admin**, 15 fictional employees, five departments, five designations, attendance, balances, leave requests, six months of salaries, tasks, announcements, notifications and holidays. Use `npm run seed` instead for only the initial Super Admin. Remove seed credentials from the environment after provisioning.
 
 In separate terminals from the root, start the Employee Portal (`frontend/`) and Admin Console (`admin/`).
 
@@ -80,21 +97,23 @@ Each portal uses its own app bundle, port/subdomain, portal-scoped auth endpoint
 
 ## Practical demonstration
 
-1. As Admin, create a department and designation, then add an employee. New accounts receive a six-digit activation code. Choose Activate account on the login screen to set the password and verify the email. Forgot password also requests a replacement code.
-2. As Employee, check in, check out and inspect the monthly calendar. Request future leave. As Admin, approve it and verify both the balance and attendance.
-3. Generate salary for an unused employee and month. Mark it paid, then download the PDF as Employee. Demo salaries already cover the last six months.
-4. Assign a task and switch to the board. Update progress as Employee. Check notifications and export a filtered report as Admin.
+1. Open **Admin Console** and **Employee Portal** side-by-side in the same browser (each uses its own refresh cookie).
+2. As **Super Admin**, create a department and designation, then add an employee. New accounts receive a six-digit activation code (and **Resend code** is available if SMTP fails). Activate the account on `/activate` to set the password and verify email.
+3. On **Employees**, click **Make Admin** on a verified employee, grant only `Attendance` and `Leave Management`, and sign in to the Admin Console as that user in an incognito window to verify module-level RBAC. Update permissions or **Revoke Admin** from **Admins**.
+4. As Employee, check in, check out and inspect the monthly calendar. Request future leave. As Admin, approve it and verify both the balance and attendance update atomically.
+5. Generate salary for an unused employee and month. Mark it paid, then download the PDF as Employee. Demo salaries already cover the last six months.
+6. Assign a task and switch to the board. Update progress as Employee. Check notifications (including **Mark all read**) and export a filtered report as Admin.
 
 ## Project layout and decisions
 
-- backend/server.js starts the API. src/app.js configures CORS, cookies, routes and errors. Routes apply permissions. Controllers extract and validate input. Services handle business rules and Mongoose operations.
-- frontend/ owns the Employee Portal (port 3001) and admin/ owns the standalone Admin Console (port 3002). Each app's `src/api` owns HTTP requests and its shared refresh promise. Redux holds the current workspace and theme. Forms, filters and dialogs use component state. Only the theme is persisted in localStorage.
-- The API returns a role-scoped workspace snapshot. The client refreshes after changes and every minute. Charts, search, sorting, pagination and report filters operate on this snapshot. This suits a classroom dataset. Larger deployments should move pagination and aggregation to the database.
-- Business dates use Asia/Kolkata. Office defaults are 09:30–18:00, Sunday off. Late means after the configured start minute. Working less than half the scheduled shift gives Half Day. Corrections require a reason. Approved leave takes precedence over corrections.
-- Leave counts inclusive calendar days, including holidays and weekly days off. Requests are limited to 366 days. Unpaid leave has no balance limit. Admins maintain balances manually. Balances do not renew automatically.
+- `backend/server.js` starts the API. `src/app.js` configures CORS, security headers, cookies, routes and errors. Routes enforce RBAC permissions (`superAdminOnly` and `requirePermission`). Controllers extract and validate input. Services handle business rules and Mongoose operations.
+- `frontend/` owns the Employee Portal (port 3001) and `admin/` owns the standalone Admin Console (port 3002). Both use a clean default light interface. Each app's `src/api` owns HTTP requests and its shared refresh promise. Redux holds the current workspace snapshot. Forms, filters and dialogs use component state.
+- The API returns a role- and permission-scoped workspace snapshot. The client refreshes after changes and every minute while the tab is visible. Charts, search, sorting, pagination and report filters operate on this snapshot. This suits a classroom dataset. Larger deployments should move pagination and aggregation to the database.
+- Business dates use Asia/Kolkata. Office defaults are 09:30–18:00, Sunday off (1–6 unique days configurable via checkboxes). Late means after the configured start minute. Working less than half the scheduled shift gives Half Day. Corrections require a reason. Approved leave takes precedence over corrections.
+- Leave counts inclusive calendar days, including holidays and weekly days off. Requests are limited to 366 days. Unpaid leave has no balance limit. Admins maintain balances manually (capped at 365 days). Balances do not renew automatically.
 - Missing attendance is derived from the current calendar and active roster after joining. A person without a check-in on a working day counts as absent, including today. Stored attendance, leave and salary records survive deactivation. Changing office settings can change inferred past days.
 - Payroll uses whole rupees. Gross equals basic plus allowances and bonus. Net equals gross less deductions. PDF slips display INR. No automatic tax, bank transfer or statutory processing is performed.
 
 ## Build and deployment
 
-Run `npm run build` inside both `frontend/` and `admin/`. Serve each `dist/` on its own origin/subdomain (e.g. `app.yourdomain.com` and `admin.yourdomain.com`) with an SPA fallback to `index.html`. Set `VITE_API_BASE_URL` before building, without a trailing slash or `/api`. Run `npm start` inside `backend/`. Use HTTPS with the portals and API on the same site for Strict cookies. Set production mode, HTTPS origins, SMTP and ImageKit, use a separate database and keep secrets in server environment variables. Use a trusted reverse proxy with appropriate rate limiting if deploying behind one. The built-in authentication limiter is per process. Never enable demo seed or console codes in production.
+Run `npm run build` inside both `frontend/` and `admin/`. Serve each `dist/` on its own origin/subdomain with an SPA fallback to `index.html`. When deploying the portals on Vercel and the Express API on Render, add `vercel.json` rewrites proxying `/api/:path*` to Render and leave `VITE_API_BASE_URL` empty so `SameSite=Strict` refresh cookies stay same-origin. Run `npm start` inside `backend/` with `NODE_ENV=production`, `TRUST_PROXY=1`, HTTPS origins in `corsOrigin`, SMTP, and ImageKit configured. Use a separate database and keep secrets in server environment variables. The built-in authentication limiter is per process. Never enable demo seed or console codes in production.
