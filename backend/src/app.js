@@ -5,8 +5,6 @@ import cookieParser from "cookie-parser"
 import authRoutes from "./routes/auth.route.js"
 import routes from "./routes/index.js"
 import ApiError from "./utils/ApiError.js"
-import connectDB from "./config/db.js"
-import asyncHandler from "./utils/asyncHandler.js"
 const app = express()
 app.disable("x-powered-by")
 if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY === "true" ? 1 : process.env.TRUST_PROXY)
@@ -43,14 +41,6 @@ app.use((req, res, next) => {
   next()
 })
 app.use(express.json({ limit: "64kb" }), cookieParser())
-app.get("/api/health", (req, res) => res.json({ status: "ok" }))
-app.use(
-  "/api",
-  asyncHandler(async (req, res, next) => {
-    await connectDB()
-    next()
-  }),
-)
 app.use("/api/auth", authRoutes)
 app.use("/api", routes)
 app.use((req, res, next) => next(new ApiError(404, "Route unavailable")))
