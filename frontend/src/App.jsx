@@ -71,7 +71,7 @@ export default function App() {
         <Login />
       </Suspense>
     )
-  if (state === "loading") return <Skeleton full path={pathname} admin={false} />
+  if (state === "loading") return <Skeleton full path="/login" />
   if (state === "error")
     return (
       <main className="signin">
@@ -155,6 +155,7 @@ export default function App() {
           {modal.content || (
             <Form
               {...modal}
+              onCancel={close}
               submit={(values) => run(() => modal.submit(values), modal.message, modal.reload)}
             />
           )}

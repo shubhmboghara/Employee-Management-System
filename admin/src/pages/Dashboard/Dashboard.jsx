@@ -16,7 +16,7 @@ import {
 import { FiPlus, FiUsers, FiClock, FiCalendar, FiCheckSquare, FiArrowUpRight } from "react-icons/fi"
 import { summary } from "../../utils/dashboard"
 import { attendanceRows } from "../../utils/attendance"
-import { inr, person, badge } from "../../components/Table/Table"
+import { inr, person, badge, formatDate, formatMonth, formatDateTime } from "../../components/Table/Table"
 import { employeeForm } from "../Employees/Employees"
 import { applyLeave } from "../Leaves/Leaves"
 import { Punch } from "../Attendance/Attendance"
@@ -254,7 +254,7 @@ export default function Dashboard(props) {
       render={(r) => (
         <>
           {r.title}
-          <p>{r.date}</p>
+          <p>{formatDate(r.date)}</p>
         </>
       )}
     />
@@ -308,7 +308,11 @@ export default function Dashboard(props) {
                 title="Present today"
                 Icon={FiClock}
                 value={current.Present}
-                caption={current.Absent + " absent · " + current.Leave + " on leave"}
+                caption={
+                  current.Pending
+                    ? current.Pending + " not checked in · " + current.Leave + " on leave"
+                    : current.Absent + " absent · " + current.Leave + " on leave"
+                }
                 to="/attendance"
               />
             )}
@@ -393,8 +397,15 @@ export default function Dashboard(props) {
                               ? "/employees"
                               : "/announcements"
                     }
+                    className="w-full justify-between"
                   >
-                    {r.title || r.type || (r.month ? "Salary · " : "Employee · ") + r.name}
+                    <span className="text-left">
+                      {r.title ||
+                        (r.type
+                          ? r.type + (r.employee?.name ? " · " + r.employee.name : "")
+                          : (r.month ? "Salary · " : "Employee · ") + r.name)}
+                      <p>{formatDateTime(r.updatedAt || r.createdAt)}</p>
+                    </span>
                     <p>{r.status || (r.employeeId ? "Updated" : "Published")}</p>
                   </Link>
                 )}
@@ -453,7 +464,7 @@ export default function Dashboard(props) {
               rows={salary}
               render={(r) => (
                 <>
-                  {r.month} · {inr(r.net)}
+                  {formatMonth(r.month)} · {inr(r.net)}
                   {badge(r.status)}
                 </>
               )}

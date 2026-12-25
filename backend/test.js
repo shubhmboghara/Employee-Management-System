@@ -57,6 +57,14 @@ try {
     verified: true,
   })
   const login = (email) => call("", "/auth/login", "POST", { email, password })
+  // Root & health endpoints
+  const rootRes = await fetch(base.replace("/api", "/"))
+  assert.equal(rootRes.status, 200)
+  const rootJson = await rootRes.json()
+  assert.equal(rootJson.status, "ok")
+  assert.ok(rootJson.timestamp)
+  const healthRes = await fetch(base.replace("/api", "/health"))
+  assert.equal(healthRes.status, 200)
   assert.equal((await fetch(base + "/auth/refresh-token", { method: "POST" })).status, 403)
   assert.equal(
     (
@@ -156,7 +164,8 @@ try {
   await call(token, "/attendance/check-out", "POST", {}, 409)
   await call(token, "/attendance/check-in", "POST", {}, 201)
   await call(token, "/attendance/check-in", "POST", {}, 409)
-  await call(token, "/attendance/check-out", "POST", {})
+  const instantOut = await call(token, "/attendance/check-out", "POST", {})
+  assert.notEqual(instantOut.status, "Half Day", "0-hour checkout must not be Half Day")
   await call(token, "/attendance/check-out", "POST", {}, 409)
   const correction = {
     employee,
@@ -245,6 +254,10 @@ try {
   await call(admin, "/tasks/" + task._id, "PATCH", { priority: "Urgent" })
   await call(admin, "/tasks/" + task._id, "DELETE")
   assert.equal((await call(token, "/tasks")).length, 0)
+  assert.ok(
+    !(await call(token, "/notifications")).some((n) => n.message === "New task • Review"),
+    "Deleted task notification should be cleaned up",
+  )
   console.log(
     "PASS correction, cancellation, rejection, balances, salary snapshot, reports and task edits",
   )

@@ -9,7 +9,7 @@ export default function Login() {
     [note, message] = useState("")
   const login = mode === "login",
     reset = mode === "reset-password"
-  const title = login ? "Employee Sign in" : reset ? "Verify your email" : "Request a code"
+  const title = login ? "Employee Sign In" : reset ? "Verify your email" : "Request a code"
   async function submit(data) {
     await auth(mode, data)
     if (login) return location.replace("/")
@@ -59,13 +59,21 @@ export default function Login() {
           submit={submit}
         />
         <div className="flex flex-wrap mt-4 justify-center">
-          {!login && <button onClick={() => switchMode("login")}>Sign in</button>}
+          {!login && (
+            <button type="button" onClick={() => switchMode("login")}>
+              Sign in
+            </button>
+          )}
           {(login || reset) && (
-            <button onClick={() => switchMode("forgot-password")}>
+            <button type="button" onClick={() => switchMode("forgot-password")}>
               {login ? "Forgot password?" : "Resend code"}
             </button>
           )}
-          {login && <button onClick={() => switchMode("reset-password")}>Activate account</button>}
+          {login && (
+            <button type="button" onClick={() => switchMode("reset-password")}>
+              Activate account
+            </button>
+          )}
         </div>
       </motion.section>
     </main>

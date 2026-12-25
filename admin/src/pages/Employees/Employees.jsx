@@ -53,11 +53,17 @@ export function employeeForm({ edit, departments, designations }, row) {
   })
 }
 export default function Employees(props) {
-  const { user, employees, departments, edit, run, notify } = props
+  const { user, employees, departments, edit, run, notify, title } = props
   const [dept, set] = useState(""),
     [status, filter] = useState("")
   return (
     <>
+      <div className="page-head">
+        <h1>{title || "Employees"}</h1>
+        <button type="button" className="primary" onClick={() => employeeForm(props)}>
+          + Add employee
+        </button>
+      </div>
       <div className="tools">
         <select aria-label="Department" onChange={(e) => set(e.target.value)}>
           <option value="">All departments</option>
@@ -72,26 +78,28 @@ export default function Employees(props) {
           <option>Active</option>
           <option>Inactive</option>
         </select>
-        <button className="primary" onClick={() => employeeForm(props)}>
-          + Add employee
-        </button>
       </div>
       <Table
-        rows={employees.filter(
-          (e) =>
-            (!dept || e.department?._id === dept) &&
-            (!status || e.active === (status === "Active")),
-        )}
+        stickyActions
+        rows={employees
+          .filter(
+            (e) =>
+              (!dept || e.department?._id === dept) &&
+              (!status || e.active === (status === "Active")),
+          )
+          .map((e) => ({ ...e, status: e.active ? "Active" : "Inactive" }))}
         emptyText="No employees yet"
         columns={{
           name: person,
           department: null,
           designation: null,
-          active: (e) => badge(e.active ? "Active" : "Inactive"),
+          status: (e) => badge(e.status),
         }}
         actions={(row) => (
           <>
             <button
+              type="button"
+              className="btn-outline"
               onClick={() =>
                 edit({
                   title: row.name,
@@ -106,9 +114,13 @@ export default function Employees(props) {
             >
               View
             </button>
-            <button onClick={() => employeeForm(props, row)}>Edit</button>
+            <button type="button" className="btn-outline" onClick={() => employeeForm(props, row)}>
+              Edit
+            </button>
             {row.active && !row.verified && (
               <button
+                type="button"
+                className="btn-outline"
                 onClick={() =>
                   run(() => resendInvite(row._id), "Activation code sent").catch(() => {})
                 }
@@ -118,6 +130,8 @@ export default function Employees(props) {
             )}
             {user?.isSuperAdmin && row.active && row.verified && (
               <button
+                type="button"
+                className="btn-outline"
                 onClick={() =>
                   edit({
                     title: "Make " + row.name + " an Admin",
@@ -140,6 +154,8 @@ export default function Employees(props) {
               </button>
             )}
             <button
+              type="button"
+              className={row.active ? "btn-danger" : "btn-success"}
               onClick={() =>
                 edit({
                   title: (row.active ? "Deactivate " : "Reactivate ") + row.name + "?",

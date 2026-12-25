@@ -38,7 +38,7 @@ export default function Login() {
         <p className="mb-6">
           {note ||
             (login
-              ? "Sign in with your administrator credentials to manage Employee Management System."
+              ? "Sign in with your administrator credentials to manage the Employee Management System."
               : "Enter your administrator email to receive a reset code.")}
         </p>
         <Form
@@ -59,9 +59,13 @@ export default function Login() {
           submit={submit}
         />
         <div className="flex flex-wrap mt-4 justify-center">
-          {!login && <button onClick={() => switchMode("login")}>Sign in</button>}
+          {!login && (
+            <button type="button" onClick={() => switchMode("login")}>
+              Sign in
+            </button>
+          )}
           {(login || reset) && (
-            <button onClick={() => switchMode("forgot-password")}>
+            <button type="button" onClick={() => switchMode("forgot-password")}>
               {login ? "Forgot password?" : "Resend code"}
             </button>
           )}

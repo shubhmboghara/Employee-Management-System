@@ -17,7 +17,11 @@ export const noticeService = (Model) => ({
       if (Model === Announcement) {
         const employees = await User.find({ role: "Employee", active: true }).select("_id")
         await Notification.insertMany(
-          employees.map((e) => ({ employee: e.id, message: "Announcement • " + result.title })),
+          employees.map((e) => ({
+            employee: e.id,
+            category: "announcement",
+            message: "Announcement • " + result.title,
+          })),
         )
       }
       return result

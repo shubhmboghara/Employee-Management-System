@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { attendance, punch } from "../../api/attendanceApi"
 import { attendanceRows, time, hours, officeClosure } from "../../utils/attendance"
-import Table, { badge } from "../../components/Table/Table"
+import Table, { badge, formatDate } from "../../components/Table/Table"
 export function Punch(props) {
   const { today, run, attendance } = props
   const entry = attendance.find((r) => r.date === today)
@@ -16,6 +16,12 @@ export function Punch(props) {
       <div>
         <p>Today · {entry?.status || closure || "Not checked in"}</p>
         <h2>{hours(entry)} hours</h2>
+        {entry?.checkIn && (
+          <p>
+            In: {time(entry.checkIn)}
+            {entry.checkOut ? " · Out: " + time(entry.checkOut) : " · Open shift"}
+          </p>
+        )}
       </div>
       <button
         className="primary"
@@ -140,7 +146,7 @@ export default function Attendance(props) {
             date ? r.date === date : r.date <= today || r.status === "On Leave" || r.status === "Holiday",
         )}
         columns={{
-          date: (r) => <span className="whitespace-nowrap">{r.date}</span>,
+          date: (r) => <span className="whitespace-nowrap">{formatDate(r.date)}</span>,
           ...(admin ? { employee: null } : {}),
           status: (r) => badge(r.status),
           checkIn: (r) => time(r.checkIn),
@@ -151,7 +157,12 @@ export default function Attendance(props) {
         actions={
           admin
             ? (r) =>
-                r.date <= today && !r.leave && <button onClick={() => correct(r)}>Correct</button>
+                r.date <= today &&
+                !r.leave && (
+                  <button type="button" className="btn-outline" onClick={() => correct(r)}>
+                    Correct
+                  </button>
+                )
             : null
         }
       />

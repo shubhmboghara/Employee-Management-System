@@ -16,7 +16,7 @@ import {
 import { FiPlus, FiUsers, FiClock, FiCalendar, FiCheckSquare, FiArrowUpRight } from "react-icons/fi"
 import { summary } from "../../utils/dashboard"
 import { attendanceRows } from "../../utils/attendance"
-import { inr, badge } from "../../components/Table/Table"
+import { inr, badge, formatDate, formatMonth } from "../../components/Table/Table"
 import { applyLeave } from "../Leaves/Leaves"
 import { Punch } from "../Attendance/Attendance"
 import { downloadSlip } from "../../api/salaryApi"
@@ -231,7 +231,7 @@ export default function Dashboard(props) {
       render={(r) => (
         <>
           {r.title}
-          <p>{r.date}</p>
+          <p>{formatDate(r.date)}</p>
         </>
       )}
     />
@@ -250,7 +250,7 @@ export default function Dashboard(props) {
       </section>
       <>
           <div className="tools">
-            <button className="primary" onClick={() => applyLeave(edit)}>
+            <button type="button" className="primary" onClick={() => applyLeave(edit, balances)}>
               Apply leave
             </button>
             <Link to="/attendance">View attendance</Link>
@@ -298,7 +298,7 @@ export default function Dashboard(props) {
               rows={salary}
               render={(r) => (
                 <>
-                  {r.month} · {inr(r.net)}
+                  {formatMonth(r.month)} · {inr(r.net)}
                   {badge(r.status)}
                 </>
               )}

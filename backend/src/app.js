@@ -41,6 +41,18 @@ app.use((req, res, next) => {
   next()
 })
 app.use(express.json({ limit: "64kb" }), cookieParser())
+app.get("/", (req, res) =>
+  res.json({
+    success: true,
+    name: "EMS API",
+    status: "ok",
+    version: "1.0.0",
+    timestamp: new Date().toISOString(),
+  }),
+)
+app.get(["/health", "/api/health"], (req, res) =>
+  res.json({ status: "ok", version: "1.0.0", timestamp: new Date().toISOString() }),
+)
 app.use("/api/auth", authRoutes)
 app.use("/api", routes)
 app.use((req, res, next) => next(new ApiError(404, "Route unavailable")))

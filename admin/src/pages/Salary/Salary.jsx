@@ -1,7 +1,8 @@
 import { useState } from "react"
+import { FiDownload } from "react-icons/fi"
 import { salaries, downloadSlip } from "../../api/salaryApi"
-import Table, { inr, badge, formatDate } from "../../components/Table/Table"
-export default function Salary({ admin, employees, salary, edit, notify }) {
+import Table, { Details, inr, badge, formatDate, formatMonth } from "../../components/Table/Table"
+export default function Salary({ admin, employees, salary, edit, notify, title }) {
   const [downloading, setDownloading] = useState("")
   async function slip(row) {
     setDownloading(row._id)
@@ -12,51 +13,119 @@ export default function Salary({ admin, employees, salary, edit, notify }) {
     }
   }
   function generate() {
+    const active = employees.filter((e) => e.active)
     edit({
       title: "Generate salary",
       fields: [
-        ["employee", employees.filter((e) => e.active)],
+        ["employee", active],
         "month:month",
-        "allowances:number",
-        "bonus:number",
-        "deductions:number",
+        "allowances:number:Allowances:optional",
+        "bonus:number:Bonus:optional",
+        "deductions:number:Deductions:optional",
       ],
       initial: { allowances: 0, bonus: 0, deductions: 0 },
+      renderFooter: (data) => {
+        const emp = active.find((e) => e._id === data.employee)
+        const basic = emp?.basicSalary || 0
+        const allow = Number(data.allowances || 0)
+        const bonus = Number(data.bonus || 0)
+        const ded = Number(data.deductions || 0)
+        const gross = basic + allow + bonus
+        const net = gross - ded
+        return (
+          <div className="note-box flex flex-wrap justify-between gap-2">
+            <span>Basic: <strong>{inr(basic)}</strong></span>
+            <span>Gross: <strong>{inr(gross)}</strong></span>
+            <span>Net: <strong>{inr(net)}</strong></span>
+          </div>
+        )
+      },
       action: "Generate",
-      submit: salaries.create,
+      submit: (data) =>
+        salaries.create({
+          ...data,
+          allowances: Number(data.allowances || 0),
+          bonus: Number(data.bonus || 0),
+          deductions: Number(data.deductions || 0),
+        }),
     })
   }
   return (
     <>
       {admin && (
-        <div className="tools">
-          <button className="primary" onClick={generate}>
+        <div className="page-head">
+          <h1>{title || "Salary Management"}</h1>
+          <button type="button" className="primary" onClick={generate}>
             + Generate salary
           </button>
         </div>
       )}
       <Table
         rows={salary}
+        stickyActions
         emptyText="No salary records yet"
         columns={{
-          month: (r) => <span className="whitespace-nowrap">{r.month}</span>,
-          ...(admin ? { name: null } : {}),
-          ...Object.fromEntries(
-            ["basicSalary", "allowances", "bonus", "gross", "deductions", "net"].map((k) => [
-              k,
-              (r) => inr(r[k]),
-            ]),
-          ),
+          month: (r) => <span className="whitespace-nowrap">{formatMonth(r.month)}</span>,
+          ...(admin ? { name: (r) => <span className="whitespace-nowrap">{r.name}</span> } : {}),
+          basicSalary: (r) => <span className="whitespace-nowrap">{inr(r.basicSalary)}</span>,
+          ...(admin
+            ? {}
+            : {
+                allowances: (r) => inr(r.allowances),
+                bonus: (r) => inr(r.bonus),
+                deductions: (r) => inr(r.deductions),
+              }),
+          gross: (r) => <span className="whitespace-nowrap">{inr(r.gross)}</span>,
+          net: (r) => <strong className="whitespace-nowrap">{inr(r.net)}</strong>,
           status: (r) => badge(r.status),
-          paidAt: (r) => (r.paidAt ? formatDate(r.paidAt) : "—"),
+          paidAt: (r) => (
+            <span className="whitespace-nowrap">{r.paidAt ? formatDate(r.paidAt) : "—"}</span>
+          ),
         }}
         actions={(row) => (
           <>
-            <button disabled={downloading === row._id} onClick={() => slip(row)}>
-              {downloading === row._id ? "Downloading…" : "PDF slip"}
+            {admin && (
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={() =>
+                  edit({
+                    title: row.name + " · " + formatMonth(row.month),
+                    content: (
+                      <Details
+                        record={{
+                          employeeId: row.employeeId,
+                          name: row.name,
+                          month: formatMonth(row.month),
+                          basicSalary: row.basicSalary,
+                          allowances: inr(row.allowances),
+                          bonus: inr(row.bonus),
+                          gross: inr(row.gross),
+                          deductions: inr(row.deductions),
+                          net: inr(row.net),
+                          status: row.status,
+                          paidAt: row.paidAt ? formatDate(row.paidAt) : "—",
+                        }}
+                      />
+                    ),
+                  })
+                }
+              >
+                View
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-outline"
+              disabled={downloading === row._id}
+              onClick={() => slip(row)}
+            >
+              <FiDownload /> {downloading === row._id ? "Saving…" : "PDF slip"}
             </button>
             {admin && row.status !== "Paid" && (
               <button
+                type="button"
+                className="btn-success"
                 onClick={() =>
                   edit({
                     title: "Mark " + row.name + " as paid?",

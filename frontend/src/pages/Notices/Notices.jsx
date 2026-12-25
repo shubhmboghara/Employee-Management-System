@@ -1,6 +1,7 @@
 import * as notices from "../../api/noticeApi"
+import { formatDate } from "../../components/Table/Table"
 export default function Notices(props) {
-  const { section, edit, admin, today } = props,
+  const { section, edit, admin, today, title } = props,
     holiday = section === "holidays",
     api = notices[section]
   const name = holiday ? "holiday" : "announcement"
@@ -15,8 +16,9 @@ export default function Notices(props) {
   return (
     <>
       {admin && (
-        <div className="tools">
-          <button className="primary" onClick={() => open()}>
+        <div className="page-head">
+          <h1>{title || (holiday ? "Holidays" : "Announcements")}</h1>
+          <button type="button" className="primary" onClick={() => open()}>
             + Add {name}
           </button>
         </div>
@@ -26,15 +28,19 @@ export default function Notices(props) {
         <section className="panel" key={row._id}>
           <p>
             {holiday
-              ? (row.date >= today ? "Upcoming · " : "Past · ") + row.date
-              : new Date(row.createdAt).toLocaleDateString("en-IN")}
+              ? (row.date >= today ? "Upcoming · " : "Past · ") + formatDate(row.date)
+              : formatDate(row.createdAt)}
           </p>
           <h2>{row.title}</h2>
-          <div className="whitespace-pre-wrap">{row.message}</div>
+          {row.message && <div className="whitespace-pre-wrap">{row.message}</div>}
           {admin && (
-            <div className="flex mt-3">
-              <button onClick={() => open(row)}>Edit</button>
+            <div className="flex gap-2 mt-3">
+              <button type="button" className="btn-outline" onClick={() => open(row)}>
+                Edit
+              </button>
               <button
+                type="button"
+                className="btn-danger"
                 onClick={() =>
                   edit({
                     title: "Delete " + name + "?",

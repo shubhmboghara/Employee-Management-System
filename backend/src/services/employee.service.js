@@ -31,6 +31,7 @@ export const promoteEmployeeService = (body, superAdmin, id) =>
     await account.save()
     await Notification.create({
       employee: account.id,
+      category: "role",
       message: "Your account has been promoted to Admin",
     })
     return User.findById(id).populate("department designation")
@@ -45,6 +46,7 @@ export const updateAdminPermissionsService = (body, superAdmin, id) =>
     await account.save()
     await Notification.create({
       employee: account.id,
+      category: "role",
       message: "Your admin permissions were updated",
     })
     return User.findById(id).populate("department designation")
@@ -65,6 +67,7 @@ export const demoteAdminService = (body, superAdmin, id) =>
     await account.save()
     await Notification.create({
       employee: account.id,
+      category: "role",
       message: "Your admin access has been revoked",
     })
     return User.findById(id).populate("department designation")

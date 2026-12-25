@@ -52,7 +52,8 @@ export function PermissionPicker({ initial = [], action = "Save permissions", on
 export default function Admins({ admins = [], edit, run }) {
   return (
     <Table
-      rows={admins}
+      stickyActions
+      rows={admins.map((a) => ({ ...a, status: a.active ? "Active" : "Inactive" }))}
       columns={{
         name: person,
         email: null,
@@ -71,14 +72,16 @@ export default function Admins({ admins = [], edit, run }) {
           ) : (
             badge("None")
           ),
-        active: (a) => badge(a.active ? "Active" : "Inactive"),
+        status: (a) => badge(a.status),
       }}
       actions={(row) =>
         row.isSuperAdmin ? (
-          <span>Protected</span>
+          <p>Protected</p>
         ) : (
           <>
             <button
+              type="button"
+              className="btn-outline"
               onClick={() =>
                 edit({
                   title: "Permissions · " + row.name,
@@ -100,6 +103,8 @@ export default function Admins({ admins = [], edit, run }) {
             </button>
             {row.employeeId && (
               <button
+                type="button"
+                className="btn-danger"
                 onClick={() =>
                   edit({
                     title: "Revoke admin access for " + row.name + "?",

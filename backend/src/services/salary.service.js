@@ -40,7 +40,11 @@ export const generateSalaryService = ({
       gross,
       net: gross - d,
     })
-    await Notification.create({ employee, message: "Salary slip ready for " + month })
+    await Notification.create({
+      employee,
+      category: "salary",
+      message: "Salary slip ready for " + month,
+    })
     return salary
   })
 export const paidService = async (body, user, id) => {

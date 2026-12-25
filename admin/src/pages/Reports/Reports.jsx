@@ -2,6 +2,7 @@ import { useState, useEffect } from "react"
 import { reportRows, exportCsv } from "../../utils/reports"
 import { getReports } from "../../api/reportApi"
 import { label } from "../../components/Form/Form"
+import { formatDate, formatMonth } from "../../components/Table/Table"
 export default function Reports(props) {
   const [data, set] = useState(props),
     [type, choose] = useState("employees"),
@@ -75,7 +76,10 @@ export default function Reports(props) {
         </label>
         <label>
           Search
-          <input onChange={(e) => search(e.target.value)} />
+          <input
+            placeholder="Search name, ID, department…"
+            onChange={(e) => search(e.target.value)}
+          />
         </label>
         <button disabled={!rows.length} className="primary" onClick={() => exportCsv(type, rows)}>
           Export CSV
@@ -86,7 +90,7 @@ export default function Reports(props) {
       </div>
       <section className="panel overflow-auto">
         <h2>
-          {label(type)} · {from} – {to}
+          {label(type)} · {formatDate(from)} – {formatDate(to)}
         </h2>
         <p>
           {type === "departments" || type === "employees"
@@ -107,8 +111,14 @@ export default function Reports(props) {
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i}>
-                  {Object.values(r).map((v, j) => (
-                    <td key={j}>{v}</td>
+                  {Object.entries(r).map(([k, v], j) => (
+                    <td key={j} className="whitespace-nowrap">
+                      {["date", "joiningDate", "start", "end", "deadline"].includes(k)
+                        ? formatDate(v)
+                        : k === "month"
+                          ? formatMonth(v)
+                          : v}
+                    </td>
                   ))}
                 </tr>
               ))}

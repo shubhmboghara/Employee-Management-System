@@ -27,6 +27,8 @@ try {
     throw Error("Provide ADMIN_EMAIL and use a database without an admin")
   const password = await hashPassword(env.ADMIN_PASSWORD)
   const demoHash = demo ? await hashPassword(env.DEMO_PASSWORD) : null
+  if (demo && ["Admin1234", "Demo1234", "password123"].includes(env.ADMIN_PASSWORD))
+    console.warn("WARNING: Default weak ADMIN_PASSWORD detected — change it before deploying.")
   await transaction(async () => {
     await User.create({
       role: "Admin",
@@ -65,7 +67,7 @@ try {
     ]
     await Settings.create({ _id: "office", sequence: names.length })
     for (const [i, name] of names.entries()) {
-      const team = i < 10 ? i % 5 : i % 3
+      const team = i % 5
       const basicSalary = 25000 + i * 1500
       const employeeId = "EMP" + String(i + 1).padStart(3, "0")
       const user = await User.create({
@@ -105,13 +107,20 @@ try {
       await Attendance.insertMany(logs)
       if (i < 5) {
         const start = i === 4 ? date : shift(date, i + 2)
+        const reasons = [
+          "Family function out of town",
+          "Routine dental appointment",
+          "Home maintenance work",
+          "Personal travel",
+          "Attending cousin's wedding",
+        ]
         const leave = await Leave.create({
           employee,
           type: "Casual Leave",
           start,
           end: start,
           days: 1,
-          reason: "Personal appointment",
+          reason: reasons[i],
           status: i === 4 ? "Approved" : "Pending",
         })
         if (i === 4)
@@ -135,22 +144,48 @@ try {
           paidAt: j ? new Date(month + "-28") : undefined,
         })
       }
-      const title = [
-        "Review release checklist",
-        "Refresh brand guidelines",
-        "Prepare campaign brief",
-        "Reconcile invoices",
-        "Schedule interviews",
-      ][team]
-      await Task.create({
+      const taskSets = [
+        [
+          "Finalize Q4 API release checklist",
+          "Audit login rate-limit rules",
+          "Optimize attendance query indexes",
+        ],
+        [
+          "Refresh onboarding screen illustrations",
+          "Update mobile navigation spacing spec",
+          "Prepare design tokens reference",
+        ],
+        [
+          "Draft year-end campaign brief",
+          "Review social analytics report",
+          "Coordinate product webinar slides",
+        ],
+        [
+          "Reconcile Q4 vendor invoices",
+          "Verify payroll tax deductions sheet",
+          "Prepare monthly expense summary",
+        ],
+        [
+          "Schedule technical round interviews",
+          "Update employee handbook leave policy",
+          "Prepare new-hire welcome checklist",
+        ],
+      ]
+      const title = taskSets[team][Math.floor(i / 5)]
+      const createdTask = await Task.create({
         employee,
         title,
-        description: "Share a summary at the team review.",
+        description: "Share a brief progress update before the weekly team review.",
         deadline: shift(date, i - 2),
         priority: ["Medium", "High", "Low"][i % 3],
         status: ["Pending", "Completed", "In Progress", "Pending"][i % 4],
       })
-      await Notification.create({ employee, message: "New task • " + title })
+      await Notification.create({
+        employee,
+        task: createdTask.id,
+        category: "task",
+        message: "New task • " + title,
+      })
     }
     await Announcement.insertMany([
       {
@@ -162,10 +197,23 @@ try {
         message: "The new design and engineering books are available at reception.",
       },
     ])
-    await Holiday.insertMany([
-      { title: "Company foundation day", date: shift(date, 12) },
-      { title: "Annual break", date: shift(date, 32) },
-    ])
+    const holidays = [
+      { title: "Republic Day", date: "2026-01-26" },
+      { title: "Holi", date: "2026-03-04" },
+      { title: "Independence Day", date: "2026-08-15" },
+      { title: "Gandhi Jayanti", date: "2026-10-02" },
+      { title: "Diwali", date: "2026-11-08" },
+      { title: "Christmas Day", date: "2026-12-25" },
+      { title: "New Year's Day", date: "2027-01-01" },
+      { title: "Republic Day", date: "2027-01-26" },
+      { title: "Holi", date: "2027-03-22" },
+      { title: "Independence Day", date: "2027-08-15" },
+      { title: "Gandhi Jayanti", date: "2027-10-02" },
+      { title: "Diwali", date: "2027-10-29" },
+      { title: "Christmas Day", date: "2027-12-25" },
+    ]
+    for (const h of holidays)
+      await Holiday.findOneAndUpdate({ date: h.date }, { $setOnInsert: h }, { upsert: true })
   })
   console.info(demo ? "Demo seeded" : "Admin seeded")
 } finally {

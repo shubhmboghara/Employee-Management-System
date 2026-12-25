@@ -1,8 +1,8 @@
 import { useState } from "react"
 import { tasks } from "../../api/taskApi"
-import Table, { badge } from "../../components/Table/Table"
+import Table, { badge, formatDate } from "../../components/Table/Table"
 export const stages = ["Pending", "In Progress", "Completed"]
-export default function Tasks({ admin, employees, tasks: rows, today, edit }) {
+export default function Tasks({ admin, employees, tasks: rows, today, edit, title }) {
   const [board, toggle] = useState(false)
   function form(row) {
     const fields = admin
@@ -23,15 +23,20 @@ export default function Tasks({ admin, employees, tasks: rows, today, edit }) {
     })
   }
   const deadline = (r) => (
-    <>
-      {r.deadline} {r.deadline < today && r.status !== "Completed" && badge("Overdue")}
-    </>
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      {formatDate(r.deadline)}{" "}
+      {r.deadline < today && r.status !== "Completed" && badge("Overdue")}
+    </span>
   )
   const actions = (r) => (
     <>
-      <button onClick={() => form(r)}>{admin ? "Edit" : "Update"}</button>
+      <button type="button" className="btn-outline" onClick={() => form(r)}>
+        {admin ? "Edit" : "Update"}
+      </button>
       {admin && (
         <button
+          type="button"
+          className="btn-danger"
           onClick={() =>
             edit({ title: "Delete task?", action: "Delete", submit: () => tasks.remove(r._id) })
           }
@@ -43,14 +48,25 @@ export default function Tasks({ admin, employees, tasks: rows, today, edit }) {
   )
   return (
     <>
-      <div className="tools">
-        <button onClick={() => toggle(!board)}>{board ? "List view" : "Kanban board"}</button>
-        {admin && (
-          <button className="primary" onClick={() => form()}>
-            + Assign task
+      {admin ? (
+        <div className="page-head">
+          <h1>{title || "Tasks"}</h1>
+          <div className="flex gap-2">
+            <button type="button" className="btn-outline" onClick={() => toggle(!board)}>
+              {board ? "List view" : "Kanban board"}
+            </button>
+            <button type="button" className="primary" onClick={() => form()}>
+              + Assign task
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="tools">
+          <button type="button" className="btn-outline" onClick={() => toggle(!board)}>
+            {board ? "List view" : "Kanban board"}
           </button>
-        )}
-      </div>
+        </div>
+      )}
       {board ? (
         <div className="grid md:grid-cols-3 gap-4">
           {stages.map((status) => {

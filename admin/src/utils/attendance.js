@@ -30,7 +30,9 @@ export function attendanceRows(
   if (!start || !end) return rows
   for (let day = new Date(start); day <= new Date(end); day.setUTCDate(day.getUTCDate() + 1)) {
     const date = day.toISOString().slice(0, 10)
-    const status = officeClosure(date, settings, holidays) || (date <= today ? "Absent" : "")
+    const status =
+      officeClosure(date, settings, holidays) ||
+      (date < today ? "Absent" : date === today ? "Not Checked In" : "")
     for (const employee of admin ? employees : [user]) {
       if (
         status &&

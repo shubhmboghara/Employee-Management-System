@@ -37,6 +37,10 @@ assert.deepEqual(
   ),
   ["Weekly Off", "Weekly Off", "Holiday", "Present", "Absent"],
 )
+assert.equal(
+  attendanceRows({ ...data, admin: false, user: employee, today: "2025-01-06" }, "2025-01-06", "2025-01-06")[0].status,
+  "Not Checked In",
+)
 for (const type of ["employees", "departments", "attendance", "salary", "tasks", "leaves"]) {
   const rows = (dept, id, query) =>
     reportRows(data, type, "2025-01-01", data.today, dept, id, query)

@@ -13,8 +13,9 @@ export default function Directory(props) {
     })
   return (
     <>
-      <div className="tools">
-        <button className="primary" onClick={() => form()}>
+      <div className="page-head">
+        <h1>{props.title || key[0].toUpperCase() + key.slice(1) + "s"}</h1>
+        <button type="button" className="primary" onClick={() => form()}>
           + Add {key}
         </button>
       </div>
@@ -26,8 +27,12 @@ export default function Directory(props) {
         columns={{ name: null, employees: null }}
         actions={(row) => (
           <>
-            <button onClick={() => form(row)}>Edit</button>
+            <button type="button" className="btn-outline" onClick={() => form(row)}>
+              Edit
+            </button>
             <button
+              type="button"
+              className="btn-danger"
               onClick={() =>
                 edit({
                   title: "Delete " + row.name + "?",

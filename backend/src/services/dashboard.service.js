@@ -66,5 +66,42 @@ export const getDashboardService = async (body, user) => {
     const allowed = !admin || can(perm) || (key !== "balances" && can("reports"))
     data[key] = allowed ? await listRecords(Model, user) : []
   }
+  if (admin) {
+    const liveAlerts = []
+    for (const lv of data.leaves.filter((l) => l.status === "Pending"))
+      liveAlerts.push({
+        _id: "pending-leave-" + lv._id,
+        category: "leave",
+        read: false,
+        synthetic: true,
+        link: "/leaves",
+        createdAt: lv.updatedAt || lv.createdAt,
+        message: "Pending leave • " + (lv.employee?.name || "Employee") + " (" + lv.days + "d)",
+      })
+    for (const tk of data.tasks.filter((t) => t.status !== "Completed" && t.deadline < data.today))
+      liveAlerts.push({
+        _id: "overdue-task-" + tk._id,
+        category: "task",
+        read: false,
+        synthetic: true,
+        link: "/tasks",
+        createdAt: tk.updatedAt || tk.createdAt,
+        message: "Overdue task • " + tk.title + " (" + (tk.employee?.name || "Unassigned") + ")",
+      })
+    const weekAhead = new Date(Date.parse(data.today) + 7 * 86400000).toISOString().slice(0, 10)
+    for (const h of data.holidays.filter((x) => x.date >= data.today && x.date <= weekAhead))
+      liveAlerts.push({
+        _id: "holiday-" + h._id,
+        category: "holiday",
+        read: false,
+        synthetic: true,
+        link: can("notices") ? "/holidays" : "/",
+        createdAt: h.createdAt || h.date,
+        message: "Upcoming holiday • " + h.title + " (" + h.date + ")",
+      })
+    data.notifications = [...liveAlerts, ...data.notifications].sort((a, b) =>
+      String(b.createdAt || "").localeCompare(String(a.createdAt || "")),
+    )
+  }
   return data
 }

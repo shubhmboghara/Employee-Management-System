@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { attendance, punch } from "../../api/attendanceApi"
 import { attendanceRows, time, hours, officeClosure } from "../../utils/attendance"
-import Table, { badge } from "../../components/Table/Table"
+import Table, { badge, formatDate } from "../../components/Table/Table"
 export function Punch(props) {
   const { today, run, attendance } = props
   const entry = attendance.find((r) => r.date === today)
@@ -63,6 +63,11 @@ export default function Attendance(props) {
         "endTime:time:Check out:optional",
         "reason:textarea",
       ],
+      validate: (data) => {
+        if (!["Present", "Late", "Half Day"].includes(data.status)) return ""
+        if (!data.startTime || !data.endTime) return "Check-in and check-out times are required"
+        return data.startTime < data.endTime ? "" : "Check-out time must follow check-in time"
+      },
       initial: row
         ? {
             ...row,
@@ -138,10 +143,10 @@ export default function Attendance(props) {
       <Table
         rows={rows.filter(
           (r) =>
-            (date ? r.date === date : r.date <= today || r.status === "On Leave" || r.status === "Holiday"),
+            date ? r.date === date : r.date <= today || r.status === "On Leave" || r.status === "Holiday",
         )}
         columns={{
-          date: (r) => <span className="whitespace-nowrap">{r.date}</span>,
+          date: (r) => <span className="whitespace-nowrap">{formatDate(r.date)}</span>,
           ...(admin ? { employee: null } : {}),
           status: (r) => badge(r.status),
           checkIn: (r) => time(r.checkIn),
@@ -152,7 +157,12 @@ export default function Attendance(props) {
         actions={
           admin
             ? (r) =>
-                r.date <= today && !r.leave && <button onClick={() => correct(r)}>Correct</button>
+                r.date <= today &&
+                !r.leave && (
+                  <button type="button" className="btn-outline" onClick={() => correct(r)}>
+                    Correct
+                  </button>
+                )
             : null
         }
       />

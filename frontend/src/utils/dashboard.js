@@ -4,15 +4,19 @@ export const previous = (today, n) =>
 export const monthAt = (today, n) =>
   new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 - n, 1)).toISOString().slice(0, 7)
 export function summary(props) {
-  const { today, employees = [], departments = [], salary, tasks, leaves } = props
+  const { today, employees = [], departments = [], salary, tasks, leaves, settings } = props
+  const offDays = (settings?.weeklyOff || "0").split(",")
   const week = attendanceRows(props, previous(today, 6), today)
   const daily = (date) => {
     const rows = week.filter((r) => r.date === date)
+    const dayName = new Date(date).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })
+    const isOff = offDays.includes(String(new Date(date).getUTCDay()))
     return {
-      name: new Date(date).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+      name: isOff ? dayName + " (Off)" : dayName,
       Present: rows.filter((r) => ["Present", "Late", "Half Day"].includes(r.status)).length,
       Absent: rows.filter((r) => r.status === "Absent").length,
       Leave: rows.filter((r) => r.status === "On Leave").length,
+      Pending: rows.filter((r) => r.status === "Not Checked In").length,
     }
   }
   const weekly = Array.from({ length: 7 }, (_, i) => daily(previous(today, 6 - i)))

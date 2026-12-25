@@ -1,10 +1,35 @@
-import { Link } from "react-router-dom"
-import { FiMenu, FiBell, FiChevronDown } from "react-icons/fi"
+import { Link, useNavigate } from "react-router-dom"
+import {
+  FiMenu,
+  FiBell,
+  FiChevronDown,
+  FiCalendar,
+  FiCheckSquare,
+  FiRadio,
+  FiCreditCard,
+  FiShield,
+  FiSun,
+  FiUser,
+  FiSettings,
+  FiLogOut,
+} from "react-icons/fi"
 import { useState, useRef, useEffect } from "react"
+import { formatDateTime } from "../Table/Table"
+const iconFor = (cat) => {
+  if (cat === "leave") return <FiCalendar />
+  if (cat === "task") return <FiCheckSquare />
+  if (cat === "salary") return <FiCreditCard />
+  if (cat === "announcement") return <FiRadio />
+  if (cat === "holiday") return <FiSun />
+  if (cat === "role") return <FiShield />
+  return <FiBell />
+}
 export default function Navbar({ title, toggle, user, notifications, read, readAll, logout }) {
   const [menu, set] = useState("")
   const headerRef = useRef()
-  const unread = notifications.some((n) => !n.read)
+  const navigate = useNavigate()
+  const unreadCount = notifications.filter((n) => !n.read).length
+  const hasRealUnread = notifications.some((n) => !n.read && !n.synthetic)
   useEffect(() => {
     if (!menu) return
     const onClick = (e) => {
@@ -23,7 +48,7 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
   return (
     <header className="row" ref={headerRef}>
       <div className="flex items-center gap-3">
-        <button onClick={toggle} aria-label="Menu">
+        <button type="button" onClick={toggle} aria-label="Menu">
           <FiMenu />
         </button>
         <p className="hidden sm:block">
@@ -31,11 +56,20 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
         </p>
       </div>
       <div className="flex gap-1 items-center">
-        <button onClick={() => set(menu === "alerts" ? "" : "alerts")} aria-label="Notifications">
+        <button
+          type="button"
+          className="relative"
+          onClick={() => set(menu === "alerts" ? "" : "alerts")}
+          aria-label="Notifications"
+        >
           <FiBell />
-          {unread && <i />}
+          {unreadCount > 0 && (
+            <span className="notif-count" aria-label={unreadCount + " unread"}>
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
         </button>
-        <button onClick={() => set(menu === "profile" ? "" : "profile")}>
+        <button type="button" onClick={() => set(menu === "profile" ? "" : "profile")}>
           {user.image ? <img src={user.image} alt="" /> : <b className="avatar">{user.name[0]}</b>}
           <span className="hidden sm:block text-left">
             {user.name}
@@ -50,36 +84,56 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
             <>
               <div className="row">
                 <h2>Notifications</h2>
-                {unread && readAll && (
-                  <button
-                    onClick={() => {
-                      readAll()
-                    }}
-                  >
+                {hasRealUnread && readAll && (
+                  <button type="button" className="btn-outline" onClick={() => readAll()}>
                     Mark all read
                   </button>
                 )}
               </div>
               {!notifications.length && <p>All caught up</p>}
               {notifications.map((n) => (
-                <button key={n._id} disabled={n.read} onClick={() => read(n._id)}>
-                  {!n.read && <i />}
-                  {n.message}
+                <button
+                  type="button"
+                  key={n._id}
+                  className="dropdown-item"
+                  disabled={!n.synthetic && n.read}
+                  onClick={() => {
+                    if (n.synthetic) {
+                      set("")
+                      if (n.link) navigate(n.link)
+                    } else {
+                      read(n._id)
+                    }
+                  }}
+                >
+                  <span className="dropdown-icon">{iconFor(n.category)}</span>
+                  <span className="grow text-left">
+                    <span className="block leading-snug">
+                      {!n.read && <i />}
+                      {n.message}
+                    </span>
+                    {n.createdAt && <p className="text-xs mt-0.5">{formatDateTime(n.createdAt)}</p>}
+                  </span>
                 </button>
               ))}
             </>
           ) : (
             <>
-              <Link onClick={() => set("")} to="/profile">
-                My profile
+              <Link className="dropdown-item" onClick={() => set("")} to="/profile">
+                <FiUser /> My Profile
+              </Link>
+              <Link className="dropdown-item" onClick={() => set("")} to="/settings">
+                <FiSettings /> Settings
               </Link>
               <button
+                type="button"
+                className="dropdown-item"
                 onClick={() => {
                   set("")
                   logout()
                 }}
               >
-                Logout
+                <FiLogOut /> Logout
               </button>
             </>
           )}

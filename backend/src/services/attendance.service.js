@@ -1,4 +1,4 @@
-import { Attendance, Holiday, Leave, LeaveBalance, Notification } from "../models/index.js"
+import { Attendance, Holiday, Leave, LeaveBalance, Notification, User } from "../models/index.js"
 import { transaction } from "../config/db.js"
 import { check, found, pick } from "../utils/check.js"
 import { clock, today, validDate, shift, hours } from "../utils/date.js"
@@ -45,8 +45,10 @@ export const checkOutService = async (body, user) => {
     settings = await office()
   check(checkOut > entry.checkIn, "Invalid time")
   const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-  const half =
-    hours(entry.checkIn, checkOut) * 120 < minutes(settings.endTime) - minutes(settings.startTime)
+  const worked = hours(entry.checkIn, checkOut)
+  const shiftMinutes = minutes(settings.endTime) - minutes(settings.startTime)
+  // Never label a 0-hour / accidental same-minute checkout (< 3 min) as Half Day
+  const half = worked >= 0.05 && worked * 120 < shiftMinutes
   return found(
     await Attendance.findOneAndUpdate(
       { _id: entry.id, checkOut: null },
@@ -97,7 +99,21 @@ export const applyService = ({ type, start, end, reason }, user) =>
       "Overlapping request",
       409,
     )
-    return Leave.create({ employee: user.id, type, start, end, reason, days })
+    const leave = await Leave.create({ employee: user.id, type, start, end, reason, days })
+    const admins = await User.find({
+      role: "Admin",
+      active: true,
+      $or: [{ isSuperAdmin: true }, { permissions: "leaves" }],
+    }).select("_id")
+    if (admins.length)
+      await Notification.insertMany(
+        admins.map((a) => ({
+          employee: a.id,
+          category: "leave",
+          message: "Leave request • " + user.name + " (" + type + " from " + start + ")",
+        })),
+      )
+    return leave
   })
 export const decideService = ({ status, feedback }, user, id) =>
   transaction(async () => {
@@ -141,8 +157,24 @@ export const decideService = ({ status, feedback }, user, id) =>
     if (admin)
       await Notification.create({
         employee,
+        category: "leave",
         message: type + " from " + start + " • " + status + (feedback ? " — " + feedback : ""),
       })
+    else {
+      const admins = await User.find({
+        role: "Admin",
+        active: true,
+        $or: [{ isSuperAdmin: true }, { permissions: "leaves" }],
+      }).select("_id")
+      if (admins.length)
+        await Notification.insertMany(
+          admins.map((a) => ({
+            employee: a.id,
+            category: "leave",
+            message: "Leave cancelled • " + user.name + " (" + type + " from " + start + ")",
+          })),
+        )
+    }
     return leave
   })
 export const balanceService = async (body, user, id) =>

@@ -79,7 +79,7 @@ export default function App() {
         <Login />
       </Suspense>
     )
-  if (state === "loading") return <Skeleton full path={pathname} admin />
+  if (state === "loading") return <Skeleton full path="/login" />
   if (state === "error")
     return (
       <main className="signin">
@@ -151,11 +151,24 @@ export default function App() {
           animate={{ opacity: 1, y: 0 }}
           className="content"
         >
-          {pathname !== "/" && <h1>{title}</h1>}
+          {![
+            "/",
+            "/employees",
+            "/departments",
+            "/designations",
+            "/salary",
+            "/tasks",
+            "/announcements",
+            "/holidays",
+          ].includes(pathname) && <h1>{title}</h1>}
           <Suspense fallback={<Skeleton path={pathname} admin />}>
             <Routes>
               {routes.map(([path, name, Icon, Page]) => (
-                <Route key={path} path={path} element={<Page {...props} section={path.slice(1)} />} />
+                <Route
+                  key={path}
+                  path={path}
+                  element={<Page {...props} title={name} section={path.slice(1)} />}
+                />
               ))}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
@@ -167,6 +180,7 @@ export default function App() {
           {modal.content || (
             <Form
               {...modal}
+              onCancel={close}
               submit={(values) => run(() => modal.submit(values), modal.message, modal.reload)}
             />
           )}
