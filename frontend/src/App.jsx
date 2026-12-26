@@ -13,7 +13,6 @@ import {
   FiSun,
   FiSettings,
   FiUser,
-  FiFolder,
 } from "react-icons/fi"
 import Sidebar from "./components/Sidebar/Sidebar"
 import Navbar from "./components/Navbar/Navbar"
@@ -32,7 +31,6 @@ const Settings = lazy(() => import("./pages/Settings/Settings"))
 const Salary = lazy(() => import("./pages/Salary/Salary"))
 const Tasks = lazy(() => import("./pages/Tasks/Tasks"))
 const Profile = lazy(() => import("./pages/Profile/Profile"))
-const Documents = lazy(() => import("./pages/Documents/Documents"))
 const Notices = lazy(() => import("./pages/Notices/Notices"))
 const Leaves = lazy(() => import("./pages/Leaves/Leaves"))
 const Attendance = lazy(() => import("./pages/Attendance/Attendance"))
@@ -121,7 +119,6 @@ export default function App() {
   const routes = [
     ["/", "Dashboard", FiGrid, Dashboard],
     ["/profile", "My Profile", FiUser, Profile],
-    ["/documents", "Documents", FiFolder, Documents],
     ["/attendance", "My Attendance", FiClock, Attendance],
     ["/leaves", "My Leaves", FiCalendar, Leaves],
     ["/salary", "My Salary", FiCreditCard, Salary],

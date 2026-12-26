@@ -1,8 +1,7 @@
 import { useState } from "react"
 import { attendance, punch } from "../../api/attendanceApi"
-import { regularizations as regApi } from "../../api/hrmsApi"
 import { attendanceRows, time, hours, officeClosure } from "../../utils/attendance"
-import Table, { badge, formatDate, formatDateTime, person } from "../../components/Table/Table"
+import Table, { badge, formatDate } from "../../components/Table/Table"
 export function Punch(props) {
   const { today, run, attendance } = props
   const openShift = attendance.find(
@@ -51,9 +50,7 @@ export function Punch(props) {
   )
 }
 export default function Attendance(props) {
-  const { today, departments, employees, regularizations = [], edit } = props
-  const [tab, setTab] = useState("records")
-  const [regFilter, setRegFilter] = useState("All")
+  const { admin, today, departments, employees, edit } = props
   const [month, set] = useState(today.slice(0, 7)),
     [date, choose] = useState(""),
     [dept, filter] = useState("")
@@ -62,9 +59,6 @@ export default function Attendance(props) {
   const rows = attendanceRows(props, start, month + "-" + days).filter(
     (r) => !dept || r.employee.department === dept || r.employee.department?._id === dept,
   )
-  const pendingRegs = regularizations.filter((r) => r.status === "Pending").length
-  const visibleRegs =
-    regFilter === "All" ? regularizations : regularizations.filter((r) => r.status === regFilter)
   function correct(row) {
     const validStatuses = ["Present", "Late", "Half Day", "Absent", "Holiday", "Weekly Off"]
     edit({
@@ -96,63 +90,25 @@ export default function Attendance(props) {
         ),
     })
   }
-  function decideReg(row, status) {
-    edit({
-      title: status + " attendance request",
-      note: (
-        <div className="space-y-1">
-          <strong>{row.employee?.name} · {formatDate(row.date)}</strong>
-          <p>{row.requestType} → {row.requestedStatus}</p>
-          <p>
-            In: {row.requestedCheckIn || "Keep existing"} · Out: {row.requestedCheckOut || "Keep existing"}
-          </p>
-          <p className="break-words">{row.reason}</p>
-        </div>
-      ),
-      fields:
-        status === "Rejected"
-          ? ["feedback:textarea:Rejection reason"]
-          : ["feedback:textarea:Admin note:optional"],
-      action: status === "Approved" ? "Approve & sync attendance" : "Reject",
-      message: status === "Approved" ? "Request approved and attendance synced" : "Request rejected",
-      submit: (data) => regApi.update(row._id, { status, ...data }),
-    })
-  }
   return (
     <>
-      <div className="tab-strip" role="tablist" aria-label="Attendance views">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "records"}
-          className={tab === "records" ? "active" : ""}
-          onClick={() => setTab("records")}
-        >
-          Attendance records
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "requests"}
-          className={tab === "requests" ? "active" : ""}
-          onClick={() => setTab("requests")}
-        >
-          Regularization requests
-          {pendingRegs > 0 && <span className="tab-count">{pendingRegs}</span>}
-        </button>
-      </div>
-      {tab === "records" ? (
-        <>
-          <div className="tools">
-            <input
-              type="month"
-              aria-label="Month"
-              value={month}
-              onChange={(e) => {
-                if (e.target.value) set(e.target.value)
-                choose("")
-              }}
-            />
+      {!admin && (
+        <section className="panel">
+          <Punch {...props} />
+        </section>
+      )}
+      <div className="tools">
+        <input
+          type="month"
+          aria-label="Month"
+          value={month}
+          onChange={(e) => {
+            if (e.target.value) set(e.target.value)
+            choose("")
+          }}
+        />
+        {admin && (
+          <>
             <input
               type="date"
               aria-label="Date"
@@ -170,97 +126,63 @@ export default function Attendance(props) {
                 </option>
               ))}
             </select>
-            <button type="button" className="primary" onClick={() => correct()}>
+            <button className="primary" onClick={() => correct()}>
               Correct attendance
             </button>
-          </div>
-          <Table
-            rows={rows.filter(
+          </>
+        )}
+      </div>
+      {!admin && (
+        <section className="panel grid grid-cols-7 gap-1">
+          {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((s) => (
+            <p key={s}>{s}</p>
+          ))}
+          {Array.from({ length: days }, (_, i) => {
+            const row = rows.find(
               (r) =>
-                date
-                  ? r.date === date
-                  : r.date <= today || r.status === "On Leave" || r.status === "Holiday",
-            )}
-            columns={{
-              date: (r) => <span className="whitespace-nowrap">{formatDate(r.date)}</span>,
-              employee: null,
-              status: (r) => badge(r.status),
-              checkIn: (r) => time(r.checkIn),
-              checkOut: (r) => time(r.checkOut),
-              hours,
-              reason: null,
-            }}
-            actions={(r) =>
-              r.date <= today &&
-              !r.leave && (
-                <button type="button" className="btn-outline" onClick={() => correct(r)}>
-                  Correct
-                </button>
-              )
-            }
-          />
-        </>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            {["All", "Pending", "Approved", "Rejected"].map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={regFilter === s}
-                className={regFilter === s ? "primary" : "btn-outline"}
-                onClick={() => setRegFilter(s)}
+                Number(r.date.slice(-2)) === i + 1 &&
+                (r.date <= today || r.status === "On Leave" || r.status === "Holiday"),
+            )
+            return (
+              <div
+                key={i}
+                style={i === 0 ? { gridColumnStart: new Date(start).getUTCDay() + 1 } : {}}
+                className="py-2"
+                title={row?.status}
               >
-                {s} · {s === "All" ? regularizations.length : regularizations.filter((r) => r.status === s).length}
-              </button>
-            ))}
-          </div>
-          <Table
-            key={regFilter}
-            rows={visibleRegs}
-            stickyActions
-            searchKeys={["employee", "date", "requestType", "requestedStatus", "reason", "status"]}
-            emptyText="No attendance regularization requests"
-            columns={{
-              employee: (r) => (r.employee ? person(r.employee) : "—"),
-              date: (r) => <span className="whitespace-nowrap">{formatDate(r.date)}</span>,
-              requestType: null,
-              requested: (r) => (
-                <div className="whitespace-nowrap">
-                  <div>{badge(r.requestedStatus)}</div>
-                  <p className="text-xs mt-1">
-                    {r.requestedCheckIn || "—"} – {r.requestedCheckOut || "—"}
-                  </p>
-                </div>
-              ),
-              reason: (r) => (
-                <div>
-                  <div>{r.reason}</div>
-                  {r.feedback && <p className="text-xs mt-1">Note: {r.feedback}</p>}
-                </div>
-              ),
-              status: (r) => (
-                <div>
-                  {badge(r.status)}
-                  {r.decidedAt && <p className="text-xs mt-1 whitespace-nowrap">{formatDateTime(r.decidedAt)}</p>}
-                </div>
-              ),
-            }}
-            actions={(r) =>
-              r.status === "Pending" ? (
-                <>
-                  <button type="button" className="btn-success" onClick={() => decideReg(r, "Approved")}>
-                    Approve
-                  </button>
-                  <button type="button" className="btn-danger" onClick={() => decideReg(r, "Rejected")}>
-                    Reject
-                  </button>
-                </>
-              ) : null
-            }
-          />
-        </>
+                {i + 1}
+                <div className="calendar">{row && badge(row.status)}</div>
+              </div>
+            )
+          })}
+        </section>
       )}
+      <Table
+        rows={rows.filter(
+          (r) =>
+            date ? r.date === date : r.date <= today || r.status === "On Leave" || r.status === "Holiday",
+        )}
+        columns={{
+          date: (r) => <span className="whitespace-nowrap">{formatDate(r.date)}</span>,
+          ...(admin ? { employee: null } : {}),
+          status: (r) => badge(r.status),
+          checkIn: (r) => time(r.checkIn),
+          checkOut: (r) => time(r.checkOut),
+          hours,
+          reason: null,
+        }}
+        actions={
+          admin
+            ? (r) =>
+                r.date <= today &&
+                !r.leave && (
+                  <button type="button" className="btn-outline" onClick={() => correct(r)}>
+                    Correct
+                  </button>
+                )
+            : null
+        }
+      />
     </>
   )
 }

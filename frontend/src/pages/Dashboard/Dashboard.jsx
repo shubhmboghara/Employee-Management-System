@@ -407,23 +407,6 @@ export default function Dashboard(props) {
             )}
           </div>
           <div className="pairs">
-            {props.onboarding && props.onboarding.progress < 100 && (
-              <section className="panel col-span-full">
-                <div className="row flex-wrap gap-2 mb-2">
-                  <div>
-                    <h2>Onboarding progress · {props.onboarding.status}</h2>
-                    <p>{props.onboarding.requiredDone} of {props.onboarding.requiredTotal} required steps complete</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Link to="/documents" className="btn-outline">Upload documents</Link>
-                    <Link to="/profile" className="primary">Complete checklist</Link>
-                  </div>
-                </div>
-                <div className="track">
-                  <div style={{ width: props.onboarding.progress + "%", background: "var(--brand)" }} />
-                </div>
-              </section>
-            )}
             <section className="panel">
               <Punch {...props} />
             </section>

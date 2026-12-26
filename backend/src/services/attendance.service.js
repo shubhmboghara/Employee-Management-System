@@ -5,14 +5,10 @@ import { clock, today, validDate, shift, hours } from "../utils/date.js"
 import { office, employeeById, employeeRecordById } from "./employee.service.js"
 import { hasPermission } from "../middleware/auth.middleware.js"
 import { sendEmail, sendBulkEmail } from "./mail.service.js"
-import { recordAudit } from "./audit.service.js"
-import { recordBalanceHistory } from "./history.service.js"
 const clip = (s) => String(s || "").slice(0, 500)
 export const own = (user) => (user.role === "Admin" ? {} : { employee: user.id })
-export const listRecords = (Model, user) => {
-  const filter = own(user)
-  if (Model.modelName === "Salary" && user.role !== "Admin") filter.status = { $ne: "Draft" }
-  return Model.find(filter)
+export const listRecords = (Model, user) =>
+  Model.find(own(user))
     .populate("employee", "name employeeId department image")
     .sort(
       Model.modelName === "Salary"
@@ -22,7 +18,6 @@ export const listRecords = (Model, user) => {
           : { createdAt: -1 },
     )
     .lean()
-}
 const onDuty = (user) =>
   check(user.role === "Employee" && user.joiningDate <= today(), "Employee access required", 403)
 export const checkInService = (body, user) =>
@@ -83,7 +78,7 @@ export const checkOutService = async (body, user) => {
   check(updated, "Already checked out", 409)
   return updated
 }
-export const correctService = async ({ employee, date, status, reason, startTime, endTime }, admin) => {
+export const correctService = async ({ employee, date, status, reason, startTime, endTime }) => {
   const user = await employeeRecordById(employee, false)
   check(
     validDate(date) && date >= user.joiningDate && date <= today() && status !== "On Leave",
@@ -98,32 +93,12 @@ export const correctService = async ({ employee, date, status, reason, startTime
     )
   const existing = await Attendance.findOne({ employee, date })
   check(!existing?.leave && existing?.status !== "On Leave", "Approved leave takes precedence", 409)
-  const prevStatus = existing?.status || "Absent"
   const stamp = (time) => (working ? new Date(date + "T" + time + ":00+05:30") : null)
   const saved = await Attendance.findOneAndUpdate(
     { employee, date, leave: null },
     { employee, date, status, reason, checkIn: stamp(startTime), checkOut: stamp(endTime) },
     { returnDocument: "after", upsert: true, runValidators: true },
   )
-  await recordAudit({
-    actor: admin,
-    action: "attendance.correct",
-    module: "attendance",
-    targetType: "Attendance",
-    targetId: saved.id,
-    targetLabel: user.name + " · " + date,
-    summary: "Corrected attendance for " + user.name + " (" + date + ") to " + status,
-    changes: [
-      { field: "status", from: prevStatus, to: status },
-      ...(working
-        ? [
-            { field: "checkIn", from: existing?.checkIn || null, to: startTime },
-            { field: "checkOut", from: existing?.checkOut || null, to: endTime },
-          ]
-        : []),
-      { field: "reason", from: null, to: reason.trim() },
-    ],
-  })
   await sendEmail({
     to: user.email,
     subject: "EMS • Attendance updated for " + date,
@@ -180,25 +155,7 @@ export const applyService = async ({ type, start, end, reason, expectedDays }, u
       "Overlapping request",
       409,
     )
-    const created = await Leave.create({
-      employee: user.id,
-      type,
-      start,
-      end,
-      reason,
-      days,
-      leavePolicy,
-      timeline: [
-        {
-          action: "Submitted",
-          actor: user.id,
-          actorName: user.name,
-          role: user.role,
-          note: String(reason || "").trim(),
-          at: new Date(),
-        },
-      ],
-    })
+    const created = await Leave.create({ employee: user.id, type, start, end, reason, days, leavePolicy })
     const admins = await User.find({
       role: "Admin",
       active: true,
@@ -261,20 +218,7 @@ export const decideService = async ({ status, feedback }, user, id) => {
     }
     const updated = await Leave.findOneAndUpdate(
       { _id: id, status: "Pending", ...own(user) },
-      {
-        status,
-        feedback: admin ? cleanFeedback : "",
-        $push: {
-          timeline: {
-            action: status,
-            actor: user.id,
-            actorName: user.name,
-            role: user.isSuperAdmin ? "Super Admin" : user.role,
-            note: admin ? cleanFeedback : "Cancelled by employee",
-            at: new Date(),
-          },
-        },
-      },
+      { status, feedback: admin ? cleanFeedback : "" },
       { returnDocument: "after", runValidators: true },
     )
     check(updated, "Pending leave unavailable", 409)
@@ -287,22 +231,11 @@ export const decideService = async ({ status, feedback }, user, id) => {
       targetName = emp.name
       const key = type.split(" ")[0].toLowerCase()
       if (key !== "unpaid") {
-        const beforeBal = await LeaveBalance.findOne({ employee }).lean()
         const balance = await LeaveBalance.findOneAndUpdate(
           { employee, [key]: { $gte: days } },
           { $inc: { [key]: -days } },
-          { returnDocument: "after" },
         )
         check(balance, "Insufficient balance", 409)
-        await recordBalanceHistory({
-          employee,
-          actor: user,
-          source: "approval",
-          leave: id,
-          reason: type + " approved (" + start + " to " + end + ")",
-          before: beforeBal,
-          after: balance,
-        })
       }
       await Attendance.insertMany(
         dates.map((date) => ({
@@ -313,33 +246,10 @@ export const decideService = async ({ status, feedback }, user, id) => {
         })),
         { ordered: true },
       )
-      await recordAudit({
-        actor: user,
-        action: "leave.approve",
-        module: "leaves",
-        targetType: "Leave",
-        targetId: id,
-        targetLabel: emp.name + " · " + start,
-        summary: "Approved " + type + " (" + days + "d) for " + emp.name,
-        changes: [{ field: "status", from: "Pending", to: "Approved" }],
-      })
     } else if (admin) {
       const emp = await User.findById(employee).select("name email")
       targetEmail = emp?.email || ""
       targetName = emp?.name || ""
-      await recordAudit({
-        actor: user,
-        action: "leave.reject",
-        module: "leaves",
-        targetType: "Leave",
-        targetId: id,
-        targetLabel: (emp?.name || "Employee") + " · " + start,
-        summary: "Rejected " + type + " (" + days + "d) for " + (emp?.name || "Employee"),
-        changes: [
-          { field: "status", from: "Pending", to: "Rejected" },
-          ...(cleanFeedback ? [{ field: "feedback", from: null, to: cleanFeedback }] : []),
-        ],
-      })
     }
     if (admin)
       await Notification.create({
@@ -402,173 +312,6 @@ export const decideService = async ({ status, feedback }, user, id) => {
     })
   return leave
 }
-export const requestLeaveCancelService = async (body, user, id) => {
-  check(user.role === "Employee" || user.employeeId, "Employee access required", 403)
-  const reason = String(body.reason || "").trim()
-  check(reason.length >= 3, "Provide a cancellation reason")
-  let adminEmails = []
-  const updated = await transaction(async () => {
-    const leave = found(await Leave.findOne({ _id: id, employee: user.id }))
-    check(leave.status === "Approved", "Only approved leaves can request cancellation", 409)
-    check(leave.end >= today(), "Past leaves cannot be cancelled", 409)
-    check(leave.cancelRequest?.status !== "Pending", "Cancellation request is already pending", 409)
-    leave.cancelRequest = {
-      status: "Pending",
-      reason,
-      requestedAt: new Date(),
-    }
-    leave.timeline.push({
-      action: "Cancellation Requested",
-      actor: user.id,
-      actorName: user.name,
-      role: user.role,
-      note: reason,
-      at: new Date(),
-    })
-    await leave.save()
-    const admins = await User.find({
-      role: "Admin",
-      active: true,
-      $or: [{ isSuperAdmin: true }, { permissions: "leaves" }],
-    })
-      .select("_id email")
-      .lean()
-    adminEmails = admins.map((a) => a.email)
-    if (admins.length)
-      await Notification.insertMany(
-        admins.map((a) => ({
-          employee: a._id,
-          category: "leave",
-          message: clip("Leave cancel request • " + user.name + " (" + leave.start + ")"),
-        })),
-      )
-    return leave
-  })
-  if (adminEmails.length)
-    await sendBulkEmail(adminEmails, {
-      subject: "EMS • Approved leave cancellation requested by " + user.name,
-      text:
-        user.name +
-        " requested cancellation of their approved " +
-        updated.type +
-        " from " +
-        updated.start +
-        " to " +
-        updated.end +
-        ".\nReason: " +
-        reason,
-    })
-  return updated
-}
-export const decideLeaveCancelService = async (body, admin, id) => {
-  const decision = String(body.status || "").trim()
-  const feedback = String(body.feedback || "").trim()
-  check(["Approved", "Rejected"].includes(decision), "Invalid cancellation decision")
-  if (decision === "Rejected") check(feedback.length >= 2, "Provide a reason for rejecting cancellation")
-  let empEmail = "",
-    empName = ""
-  const updated = await transaction(async () => {
-    const leave = found(await Leave.findById(id))
-    check(leave.status === "Approved", "Leave is not currently approved", 409)
-    check(leave.cancelRequest?.status === "Pending", "No pending cancellation request", 409)
-    check(String(leave.employee) !== String(admin.id), "Cannot decide your own leave request", 403)
-    const emp = await User.findById(leave.employee).select("name email").lean()
-    empEmail = emp?.email || ""
-    empName = emp?.name || "Employee"
-    leave.cancelRequest.status = decision
-    leave.cancelRequest.decidedBy = admin.id
-    leave.cancelRequest.decidedAt = new Date()
-    leave.cancelRequest.feedback = feedback || undefined
-    leave.timeline.push({
-      action: decision === "Approved" ? "Cancellation Approved" : "Cancellation Rejected",
-      actor: admin.id,
-      actorName: admin.name,
-      role: admin.isSuperAdmin ? "Super Admin" : admin.role,
-      note: feedback || (decision === "Approved" ? "Balance restored" : "Leave remains active"),
-      at: new Date(),
-    })
-    if (decision === "Approved") {
-      leave.status = "Cancelled"
-      await Attendance.deleteMany({ leave: leave._id })
-      const key = leave.type.split(" ")[0].toLowerCase()
-      if (key !== "unpaid") {
-        const beforeBal = await LeaveBalance.findOne({ employee: leave.employee }).lean()
-        if (beforeBal) {
-          const nextVal = Math.min(365, (beforeBal[key] || 0) + leave.days)
-          const afterBal = await LeaveBalance.findOneAndUpdate(
-            { employee: leave.employee },
-            { [key]: nextVal },
-            { returnDocument: "after" },
-          )
-          await recordBalanceHistory({
-            employee: leave.employee,
-            actor: admin,
-            source: "cancellation",
-            leave: leave._id,
-            reason: "Refunded from cancelled " + leave.type + " (" + leave.start + ")",
-            before: beforeBal,
-            after: afterBal,
-          })
-        }
-      }
-    }
-    await leave.save()
-    await Notification.create({
-      employee: leave.employee,
-      category: "leave",
-      message: clip(
-        "Leave cancellation " +
-          decision.toLowerCase() +
-          " (" +
-          leave.start +
-          ")" +
-          (feedback ? " — " + feedback : ""),
-      ),
-    })
-    await recordAudit({
-      actor: admin,
-      action: decision === "Approved" ? "leave.cancel_approve" : "leave.cancel_reject",
-      module: "leaves",
-      targetType: "Leave",
-      targetId: leave.id,
-      targetLabel: empName + " · " + leave.start,
-      summary:
-        decision +
-        " cancellation request for " +
-        empName +
-        "'s " +
-        leave.type +
-        " (" +
-        leave.start +
-        ")",
-      changes: [
-        { field: "cancelRequest", from: "Pending", to: decision },
-        ...(decision === "Approved" ? [{ field: "status", from: "Approved", to: "Cancelled" }] : []),
-      ],
-    })
-    return leave
-  })
-  if (empEmail)
-    await sendEmail({
-      to: empEmail,
-      subject: "EMS • Leave cancellation " + decision + " (" + updated.start + ")",
-      text:
-        "Hi " +
-        empName +
-        ",\n\nYour cancellation request for " +
-        updated.type +
-        " (" +
-        updated.start +
-        " to " +
-        updated.end +
-        ") was " +
-        decision +
-        "." +
-        (decision === "Approved" ? "\nYour leave balance and attendance records have been updated." : "") +
-        (feedback ? "\nNote: " + feedback : ""),
-    })
-  return updated
-}
 export const balanceService = async (body, user, id) => {
   for (const key of ["casual", "sick", "paid"])
     check(body[key] === undefined || typeof body[key] !== "boolean", "Invalid " + key + " balance")
@@ -584,45 +327,20 @@ export const balanceService = async (body, user, id) => {
     previous.casual !== updated.casual ||
     previous.sick !== updated.sick ||
     previous.paid !== updated.paid
-  if (changed) {
-    const reason = String(body.reason || "Manual adjustment").trim()
-    await recordBalanceHistory({
-      employee: id,
-      actor: user,
-      source: "manual",
-      reason,
-      before: previous,
-      after: updated,
+  if (changed && emp.email)
+    await sendEmail({
+      to: emp.email,
+      subject: "EMS • Leave balance updated",
+      text:
+        "Hi " +
+        emp.name +
+        ",\n\nYour leave balance was updated by an administrator.\nCasual: " +
+        updated.casual +
+        " day(s)\nSick: " +
+        updated.sick +
+        " day(s)\nPaid: " +
+        updated.paid +
+        " day(s)",
     })
-    await recordAudit({
-      actor: user,
-      action: "leave.balance_update",
-      module: "leaves",
-      targetType: "LeaveBalance",
-      targetId: String(id),
-      targetLabel: emp.name + " (" + emp.employeeId + ")",
-      summary: "Adjusted leave balance for " + emp.name,
-      changes: [
-        { field: "casual", from: previous.casual, to: updated.casual },
-        { field: "sick", from: previous.sick, to: updated.sick },
-        { field: "paid", from: previous.paid, to: updated.paid },
-      ],
-    })
-    if (emp.email)
-      await sendEmail({
-        to: emp.email,
-        subject: "EMS • Leave balance updated",
-        text:
-          "Hi " +
-          emp.name +
-          ",\n\nYour leave balance was updated by an administrator.\nCasual: " +
-          updated.casual +
-          " day(s)\nSick: " +
-          updated.sick +
-          " day(s)\nPaid: " +
-          updated.paid +
-          " day(s)",
-      })
-  }
   return updated
 }

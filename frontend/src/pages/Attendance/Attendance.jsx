@@ -1,13 +1,12 @@
 import { useState } from "react"
-import { punch } from "../../api/attendanceApi"
-import { regularizations as regApi } from "../../api/hrmsApi"
+import { attendance, punch } from "../../api/attendanceApi"
 import { attendanceRows, time, hours, officeClosure } from "../../utils/attendance"
-import { REGULARIZATION_TYPES } from "../../utils/hrms"
-import Table, { badge, formatDate, formatDateTime } from "../../components/Table/Table"
+import Table, { badge, formatDate } from "../../components/Table/Table"
 const statusCodes = {
   Present: "P", Late: "L", Absent: "A", "Half Day": "HD", "On Leave": "LV",
   Holiday: "H", "Weekly Off": "Off", "Not Checked In": "NC",
 }
+
 export function Punch(props) {
   const { today, run, attendance } = props
   const openShift = attendance.find(
@@ -56,195 +55,153 @@ export function Punch(props) {
   )
 }
 export default function Attendance(props) {
-  const { today, user, regularizations = [], edit } = props
-  const [tab, setTab] = useState("records")
-  const [month, set] = useState(today.slice(0, 7))
+  const { admin, today, departments, employees, edit } = props
+  const [month, set] = useState(today.slice(0, 7)),
+    [date, choose] = useState(""),
+    [dept, filter] = useState("")
   const start = month + "-01",
     days = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate()
-  const rows = attendanceRows(props, start, month + "-" + days)
-  function requestRegularization(row) {
-    const inferredType = !row
-      ? "Missing Both"
-      : row.checkIn && !row.checkOut
-        ? "Missing Check-Out"
-        : !row.checkIn && row.checkOut
-          ? "Missing Check-In"
-          : row.status === "Absent"
-            ? "Missing Both"
-            : "Status Correction"
+  const rows = attendanceRows(props, start, month + "-" + days).filter(
+    (r) => !dept || r.employee.department === dept || r.employee.department?._id === dept,
+  )
+  function correct(row) {
+    const validStatuses = ["Present", "Late", "Half Day", "Absent", "Holiday", "Weekly Off"]
     edit({
-      title: "Request attendance regularization",
-      note: row ? "Date: " + formatDate(row.date) + " (current: " + row.status + ")" : "Submit missing punch or correction request for admin review.",
+      title: "Correct attendance",
+      note: row ? row.employee?.name + " · " + formatDate(row.date) : undefined,
       fields: [
-        "date:date",
-        ["requestType", REGULARIZATION_TYPES],
-        ["requestedStatus", ["Present", "Late", "Half Day"]],
-        "requestedCheckIn:time:Check-in (IST):optional",
-        "requestedCheckOut:time:Check-out (IST):optional",
+        ...(row ? [] : [["employee", employees], "date:date"]),
+        ["status", validStatuses],
+        "startTime:time:Check in:optional",
+        "endTime:time:Check out:optional",
         "reason:textarea",
       ],
-      initial: {
-        date: row?.date || today,
-        requestType: inferredType,
-        requestedStatus: ["Present", "Late", "Half Day"].includes(row?.status) ? row.status : "Present",
-        requestedCheckIn: row?.checkIn ? time(row.checkIn) : props.settings?.startTime || "09:30",
-        requestedCheckOut: row?.checkOut ? time(row.checkOut) : props.settings?.endTime || "18:00",
-      },
       validate: (data) => {
-        if (data.date > today) return "Future dates cannot be regularized"
-        if (user.joiningDate && data.date < user.joiningDate) return "Date precedes joining date"
-        const needIn = ["Missing Check-In", "Missing Both", "Status Correction"].includes(data.requestType)
-        const needOut = ["Missing Check-Out", "Missing Both", "Status Correction"].includes(data.requestType)
-        if (needIn && !data.requestedCheckIn) return "Requested check-in time is required"
-        if (needOut && !data.requestedCheckOut) return "Requested check-out time is required"
-        if (data.requestedCheckIn && data.requestedCheckOut && data.requestedCheckIn >= data.requestedCheckOut)
-          return "Check-out time must follow check-in time"
-        return ""
+        if (!["Present", "Late", "Half Day"].includes(data.status)) return ""
+        if (!data.startTime || !data.endTime) return "Check-in and check-out times are required"
+        return data.startTime < data.endTime ? "" : "Check-out time must follow check-in time"
       },
-      action: "Submit request",
-      message: "Regularization request submitted",
-      submit: (data) => regApi.create(data),
+      initial: row
+        ? {
+            ...row,
+            status: validStatuses.includes(row.status) ? row.status : "",
+            startTime: row.checkIn ? time(row.checkIn) : "",
+            endTime: row.checkOut ? time(row.checkOut) : "",
+          }
+        : {},
+      submit: (data) =>
+        attendance.create(
+          row ? { ...data, employee: row.employee?._id, date: row.date } : data,
+        ),
     })
   }
   return (
     <>
-      <section className="panel">
-        <Punch {...props} />
-      </section>
-      <div className="tab-strip" role="tablist" aria-label="Attendance views">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "records"}
-          className={tab === "records" ? "active" : ""}
-          onClick={() => setTab("records")}
-        >
-          My attendance
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "requests"}
-          className={tab === "requests" ? "active" : ""}
-          onClick={() => setTab("requests")}
-        >
-          Correction requests
-          {regularizations.filter((r) => r.status === "Pending").length > 0 && (
-            <span className="tab-count">{regularizations.filter((r) => r.status === "Pending").length}</span>
-          )}
-        </button>
-      </div>
-      {tab === "records" ? (
-        <>
-          <div className="tools">
+      {!admin && (
+        <section className="panel">
+          <Punch {...props} />
+        </section>
+      )}
+      <div className="tools">
+        <input
+          type="month"
+          aria-label="Month"
+          value={month}
+          onChange={(e) => {
+            if (e.target.value) set(e.target.value)
+            choose("")
+          }}
+        />
+        {admin && (
+          <>
             <input
-              type="month"
-              aria-label="Month"
-              value={month}
+              type="date"
+              aria-label="Date"
+              value={date}
               onChange={(e) => {
-                if (e.target.value) set(e.target.value)
+                choose(e.target.value)
+                if (e.target.value) set(e.target.value.slice(0, 7))
               }}
             />
-            <button type="button" className="primary" onClick={() => requestRegularization()}>
-              + Request correction
+            <select aria-label="Department" value={dept} onChange={(e) => filter(e.target.value)}>
+              <option value="">All departments</option>
+              {departments.map((d) => (
+                <option key={d._id} value={d._id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <button className="primary" onClick={() => correct()}>
+              Correct attendance
             </button>
-          </div>
-          <section className="panel grid grid-cols-7 gap-1 text-center">
-            {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((s) => (
-              <p key={s}>{s}</p>
-            ))}
-            {Array.from({ length: days }, (_, i) => {
-              const row = rows.find(
-                (r) =>
-                  Number(r.date.slice(-2)) === i + 1 &&
-                  (r.date <= today || r.status === "On Leave" || r.status === "Holiday"),
-              )
-              return (
-                <div
-                  key={i}
-                  style={i === 0 ? { gridColumnStart: new Date(start).getUTCDay() + 1 } : {}}
-                  className="py-2"
-                  title={row?.status}
-                >
-                  {i + 1}
-                  <div className="calendar">
-                    {row && (
-                      <span className={"badge " + row.status.split(" ")[0]}>
-                        <span className="hidden min-[800px]:inline">{row.status}</span>
-                        <span className="min-[800px]:hidden">{statusCodes[row.status] || row.status}</span>
-                      </span>
-                    )}
-                  </div>
+          </>
+        )}
+      </div>
+      {!admin && (
+        <section className="panel grid grid-cols-7 gap-1 text-center">
+          {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((s) => (
+            <p key={s}>{s}</p>
+          ))}
+          {Array.from({ length: days }, (_, i) => {
+            const row = rows.find(
+              (r) =>
+                Number(r.date.slice(-2)) === i + 1 &&
+                (r.date <= today || r.status === "On Leave" || r.status === "Holiday"),
+            )
+            return (
+              <div
+                key={i}
+                style={i === 0 ? { gridColumnStart: new Date(start).getUTCDay() + 1 } : {}}
+                className="py-2"
+                title={row?.status}
+              >
+                {i + 1}
+                <div className="calendar">
+                  {row && (
+                    <span className={"badge " + row.status.split(" ")[0]}>
+                      <span className="hidden min-[800px]:inline">{row.status}</span>
+                      <span className="min-[800px]:hidden">{statusCodes[row.status] || row.status}</span>
+                    </span>
+                  )}
                 </div>
+              </div>
+            )
+          })}
+          <div className="col-span-full flex flex-wrap gap-x-3 gap-y-1 border-t border-neutral-400/20 pt-3 text-xs min-[800px]:hidden">
+            {Object.entries(statusCodes).map(([status, code]) =>
+              rows.some((row) => row.status === status) && (
+                <span key={status}><b>{code}</b> · {status}</span>
               )
-            })}
-            <div className="col-span-full flex flex-wrap gap-x-3 gap-y-1 border-t border-neutral-400/20 pt-3 text-xs min-[800px]:hidden">
-              {Object.entries(statusCodes).map(([status, code]) =>
-                rows.some((row) => row.status === status) && (
-                  <span key={status}><b>{code}</b> · {status}</span>
-                )
-              )}
-            </div>
-          </section>
-          <Table
-            rows={rows.filter(
-              (r) => r.date <= today || r.status === "On Leave" || r.status === "Holiday",
             )}
-            columns={{
-              date: (r) => <span className="whitespace-nowrap">{formatDate(r.date)}</span>,
-              status: (r) => badge(r.status),
-              checkIn: (r) => time(r.checkIn),
-              checkOut: (r) => time(r.checkOut),
-              hours,
-              reason: null,
-            }}
-            actions={(r) =>
-              r.date <= today &&
-              !r.leave &&
-              r.status !== "On Leave" && (
-                <button type="button" className="btn-outline" onClick={() => requestRegularization(r)}>
-                  Regularize
-                </button>
-              )
-            }
-          />
-        </>
-      ) : (
-        <>
-          <div className="flex justify-end">
-            <button type="button" className="primary" onClick={() => requestRegularization()}>
-              + New request
-            </button>
           </div>
-          <Table
-            rows={regularizations}
-            searchKeys={["date", "requestType", "requestedStatus", "reason", "status"]}
-            emptyText="No attendance correction requests yet"
-            columns={{
-              date: (r) => <span className="whitespace-nowrap">{formatDate(r.date)}</span>,
-              requestType: null,
-              requested: (r) => (
-                <div className="whitespace-nowrap">
-                  {badge(r.requestedStatus)}
-                  <p className="text-xs mt-1">{r.requestedCheckIn || "—"} – {r.requestedCheckOut || "—"}</p>
-                </div>
-              ),
-              reason: (r) => (
-                <div>
-                  <div>{r.reason}</div>
-                  {r.feedback && <p className="text-xs mt-1">Admin: {r.feedback}</p>}
-                </div>
-              ),
-              status: (r) => (
-                <div>
-                  {badge(r.status)}
-                  {r.decidedAt && <p className="text-xs mt-1 whitespace-nowrap">{formatDateTime(r.decidedAt)}</p>}
-                </div>
-              ),
-            }}
-          />
-        </>
+        </section>
       )}
+      <Table
+        rows={rows.filter(
+          (r) =>
+            date ? r.date === date : r.date <= today || r.status === "On Leave" || r.status === "Holiday",
+        )}
+        columns={{
+          date: (r) => <span className="whitespace-nowrap">{formatDate(r.date)}</span>,
+          ...(admin ? { employee: null } : {}),
+          status: (r) => badge(r.status),
+          checkIn: (r) => time(r.checkIn),
+          checkOut: (r) => time(r.checkOut),
+          hours,
+          reason: null,
+        }}
+        actions={
+          admin
+            ? (r) =>
+                r.date <= today &&
+                !r.leave && (
+                  <button type="button" className="btn-outline" onClick={() => correct(r)}>
+                    Correct
+                  </button>
+                )
+            : null
+        }
+      />
     </>
   )
 }

@@ -63,9 +63,8 @@ const detectCategory = (subject) => {
   if (s.includes("verify") || s.includes("password") || s.includes("otp") || s.includes("reset"))
     return { label: "Security", tone: "brand" }
   if (s.includes("leave") || s.includes("balance")) return { label: "Leaves", tone: "warning" }
-  if (s.includes("attendance") || s.includes("schedule") || s.includes("office") || s.includes("regularization"))
+  if (s.includes("attendance") || s.includes("schedule") || s.includes("office"))
     return { label: "Attendance", tone: "brand" }
-  if (s.includes("document")) return { label: "Documents", tone: "brand" }
   if (s.includes("task")) return { label: "Tasks", tone: "brand" }
   if (s.includes("holiday")) return { label: "Holiday", tone: "warning" }
   if (s.includes("promoted") || s.includes("admin") || s.includes("revoked"))

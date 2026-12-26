@@ -5,7 +5,6 @@ import { User, OTP } from "../models/index.js"
 import { check } from "../utils/check.js"
 import { transaction } from "../config/db.js"
 import { appUrlForRole, sendEmail } from "./mail.service.js"
-import { recordAudit } from "./audit.service.js"
 const env = process.env
 const validPassword = (password) =>
   typeof password === "string" &&
@@ -85,17 +84,6 @@ export const resetService = async ({ email, password, otp }) => {
       invalid,
     )
     await User.updateOne({ _id: user.id }, { password: hashed, verified: true, session: null })
-    if (!wasVerified)
-      await recordAudit({
-        actor: user,
-        action: "account.activate",
-        module: "employees",
-        targetType: "User",
-        targetId: user.id,
-        targetLabel: user.name + " (" + user.email + ")",
-        summary: user.name + " activated their account",
-        changes: [{ field: "verified", from: false, to: true }],
-      })
   })
   await sendEmail({
     to: user.email,
