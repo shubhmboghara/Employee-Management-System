@@ -4,6 +4,8 @@ import { listRecords } from "./attendance.service.js"
 import { today } from "../utils/date.js"
 import { check, pick } from "../utils/check.js"
 import { hasPermission } from "../middleware/auth.middleware.js"
+import { sendBulkEmail } from "./mail.service.js"
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 export const reportService = async (body, user) => {
   const showPay = hasPermission(user, "employees") || hasPermission(user, "salary")
   return {
@@ -27,6 +29,9 @@ export const reportService = async (body, user) => {
 }
 export const settingsService = async (body) => {
   const settings = await office()
+  const prevStart = settings.startTime
+  const prevEnd = settings.endTime
+  const prevOff = settings.weeklyOff
   settings.set(pick(body, "startTime endTime weeklyOff"))
   check(
     /^([01]\d|2[0-3]):[0-5]\d$/.test(settings.startTime) &&
@@ -42,5 +47,34 @@ export const settingsService = async (body) => {
       days.length < 7,
     "Choose 1–6 unique weekly off days (0–6)",
   )
-  return settings.save()
+  const saved = await settings.save()
+  const changed =
+    saved.startTime !== prevStart || saved.endTime !== prevEnd || saved.weeklyOff !== prevOff
+  if (changed) {
+    const users = await User.find({
+      active: true,
+      $or: [{ role: "Employee" }, { employeeId: { $exists: true, $ne: null } }],
+    })
+      .select("email")
+      .lean()
+    const recipients = users.map((u) => u.email)
+    if (recipients.length) {
+      const offLabels = days
+        .slice()
+        .sort()
+        .map((d) => DAY_NAMES[Number(d)])
+        .join(", ")
+      await sendBulkEmail(recipients, {
+        subject: "EMS • Office schedule updated",
+        text:
+          "Office schedule has been updated by an administrator.\nHours: " +
+          saved.startTime +
+          "–" +
+          saved.endTime +
+          " IST\nWeekly off: " +
+          offLabels,
+      })
+    }
+  }
+  return saved
 }

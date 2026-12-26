@@ -61,7 +61,8 @@ export const saveTaskService = async (body, user, id) => {
         result.title !== prevTitle ||
         result.deadline !== prevDeadline ||
         result.priority !== prevPriority ||
-        result.description !== prevDesc
+        result.description !== prevDesc ||
+        result.status !== prevStatus
       if (changedFields) newAssignee = await User.findById(result.employee).select("name email")
     } else if (result.status === "Completed" && prevStatus !== "Completed") {
       const admins = await User.find({
