@@ -69,6 +69,17 @@ Paths below start at /api. The id parameter is a MongoDB ObjectId. Both means si
 
 Dates use YYYY-MM-DD. Months use YYYY-MM. Office times use HH:mm in IST. See the model definitions for allowed status values.
 
+## Automated email notifications (Nodemailer)
+
+When `SMTP_URL` and `MAIL_FROM` are set, endpoints automatically send branded HTML + plain-text emails via `backend/src/services/mail.service.js` after database transactions commit (in `development` without `SMTP_URL`, plain text logs to the backend terminal). Only OTP flows use strict mode (`503` on SMTP failure; employee invite returns `inviteSent: false` + warning).
+
+- **Auth & security**: Activation / reset OTP (`POST /employees`, `POST /employees/:id/invite`, `POST /auth/forgot-password`), account activated / password reset (`POST /auth/reset-password`), password changed (`POST /auth/change-password`).
+- **Employees & RBAC**: Email-change warning to old address + new OTP, deactivate / reactivate, employment detail updates (`basicSalary`, `department`, `designation`, `employmentType`), promote to Admin, permissions updated, Admin access revoked.
+- **Attendance & leaves**: Attendance correction (`POST /attendance`), leave request to `leaves` admins (`POST /leaves`), leave Approved / Rejected (with feedback) to employee & Cancelled to `leaves` admins (`PATCH /leaves/:id`), leave balance updates (`PATCH /balances/:id`).
+- **Payroll**: Salary slip ready + PDF attachment (`POST /salary`), salary paid + paid PDF receipt (`PATCH /salary/:id`).
+- **Tasks**: Assign, reassign (new & previous assignee), admin edit including status changes, employee Completed (to `tasks` admins), delete of non-completed task.
+- **Broadcasts (BCC batches of 50)**: Announcements (`POST /announcements`), holidays add/update/cancel (`POST`, `PATCH`, `DELETE /holidays`), office schedule changes (`PATCH /settings`).
+
 Example login from a terminal with credentials entered locally.
 
 ```sh

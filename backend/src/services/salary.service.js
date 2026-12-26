@@ -123,7 +123,10 @@ export const paidService = async (body, user, id) => {
   )
   check(updated, "Salary already paid", 409)
   const emp = await User.findById(updated.employee).select("email")
-  if (emp?.email)
+  if (emp?.email) {
+    const pdf = await buildSlipPdf(updated).catch(() => null)
+    const fileName =
+      (updated.employeeId + "-" + updated.month).replace(/[^a-zA-Z0-9_-]/g, "") + "-paid.pdf"
     await sendEmail({
       to: emp.email,
       subject: "EMS • Salary paid for " + updated.month,
@@ -137,7 +140,11 @@ export const paidService = async (body, user, id) => {
         " has been marked as Paid on " +
         updated.paidAt.toISOString().slice(0, 10) +
         ".",
+      ...(pdf
+        ? { attachments: [{ filename: fileName, content: pdf, contentType: "application/pdf" }] }
+        : {}),
     })
+  }
   return updated
 }
 export const slipService = async (body, user, id) => {

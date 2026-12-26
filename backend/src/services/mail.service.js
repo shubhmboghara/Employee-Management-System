@@ -29,8 +29,70 @@ export const appUrlForRole = (role) => {
     ""
   return role === "Admin" ? adminUrl : empUrl
 }
+const escapeHtml = (value) =>
+  String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+const linkifyEscaped = (escaped) =>
+  escaped.replace(/https?:\/\/[^\s<]+/g, (raw) => {
+    const match = raw.match(/^(.*?)([.,;:!?)]*)$/)
+    const url = match ? match[1] : raw
+    const tail = match ? match[2] : ""
+    return (
+      '<a href="' +
+      url +
+      '" style="color:#4f46e5;text-decoration:underline;word-break:break-all">' +
+      url +
+      "</a>" +
+      tail
+    )
+  })
+const renderEmailHtml = (subject, text) => {
+  const title = escapeHtml(subject.replace(/^EMS\s*•\s*/, ""))
+  const otpMatch = text.match(/\bcode is (\d{6})\b/i)
+  const blocks = text
+    .split(/\n{2,}/)
+    .map((chunk) => chunk.trim())
+    .filter(Boolean)
+    .map((chunk) => {
+      const lines = chunk
+        .split("\n")
+        .map((line) => linkifyEscaped(escapeHtml(line)))
+        .join("<br>")
+      return '<p style="margin:0 0 12px;color:#1f2937;font-size:14px;line-height:1.6">' + lines + "</p>"
+    })
+    .join("")
+  const otpBox = otpMatch
+    ? '<div style="margin:18px 0;padding:14px;border-radius:10px;background:#eef2ff;border:1px solid #c7d2fe;text-align:center">' +
+      '<div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#4338ca;margin-bottom:4px">Verification code</div>' +
+      '<div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:700;letter-spacing:0.25em;color:#1e1b4b">' +
+      otpMatch[1] +
+      "</div></div>"
+    : ""
+  return (
+    '<!doctype html><html><body style="margin:0;padding:24px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif">' +
+    '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb">' +
+    '<div style="background:#111827;padding:18px 24px;color:#ffffff">' +
+    '<span style="font-size:16px;font-weight:700;letter-spacing:0.04em">EMS</span>' +
+    '<span style="font-size:11px;font-weight:600;margin-left:8px;padding:2px 8px;border-radius:999px;background:#4f46e5;color:#ffffff">Notification</span>' +
+    "</div>" +
+    '<div style="padding:24px">' +
+    '<h1 style="margin:0 0 14px;font-size:18px;font-weight:700;color:#111827">' +
+    title +
+    "</h1>" +
+    otpBox +
+    blocks +
+    "</div>" +
+    '<div style="padding:14px 24px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280">' +
+    "This is an automated email from Employee Management System." +
+    "</div></div></body></html>"
+  )
+}
 export const sendEmail = async (
-  { to, bcc, subject, text, attachments },
+  { to, bcc, subject, text, html, attachments },
   { strict = false } = {},
 ) => {
   const toList = (Array.isArray(to) ? to : to ? [to] : [])
@@ -57,6 +119,7 @@ export const sendEmail = async (
     from: env.MAIL_FROM,
     subject: cleanSubject,
     text: cleanText,
+    html: html || renderEmailHtml(cleanSubject, cleanText),
     ...(toList.length ? { to: toList } : {}),
     ...(bccList.length ? { bcc: bccList } : {}),
     ...(attachments?.length ? { attachments } : {}),
