@@ -102,7 +102,7 @@ export default function Reports(props) {
             ))}
           </select>
         </label>
-        <label>
+        <label className="flex-[1_1_135px] max-[560px]:basis-full">
           Search
           <input
             value={query}
@@ -110,12 +110,14 @@ export default function Reports(props) {
             onChange={(e) => search(e.target.value)}
           />
         </label>
-        <button disabled={!rows.length} className="primary" onClick={() => exportCsv(type, rows)}>
-          Export CSV
-        </button>
-        <button disabled={!rows.length} onClick={() => window.print()}>
-          Print
-        </button>
+        <div className="flex items-center gap-2">
+          <button disabled={!rows.length} className="primary" onClick={() => exportCsv(type, rows)}>
+            Export CSV
+          </button>
+          <button disabled={!rows.length} onClick={() => window.print()}>
+            Print
+          </button>
+        </div>
       </div>
       <section className="panel report-panel overflow-auto">
         <h2>
