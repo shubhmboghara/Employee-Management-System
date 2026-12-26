@@ -1077,13 +1077,15 @@ dialog::backdrop {
   color: var(--muted);
   margin-top: 2px;
 }
-.chart-tooltip {
+button.chart-tooltip {
+  display: block;
+  width: min(216px, 100vw - 24px);
+  text-align: left;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px 13px;
   box-shadow: 0 14px 32px rgba(25, 29, 49, 0.14);
-  min-width: 170px;
   font-size: 0.84rem;
   line-height: 1.4;
   color: var(--accent);
@@ -1095,7 +1097,8 @@ dialog::backdrop {
   margin-bottom: 6px;
   padding-bottom: 5px;
   border-bottom: 1px solid var(--line);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .chart-tooltip-row {
   display: flex;
@@ -1105,6 +1108,7 @@ dialog::backdrop {
   padding: 2px 0;
 }
 .chart-tooltip-label {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1124,6 +1128,8 @@ dialog::backdrop {
   white-space: nowrap;
 }
 .chart-tooltip-hint {
+  display: block;
+  white-space: nowrap;
   margin-top: 6px;
   padding-top: 5px;
   border-top: 1px dashed var(--line);
