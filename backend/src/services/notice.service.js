@@ -3,6 +3,11 @@ import { transaction } from "../config/db.js"
 import { found, pick } from "../utils/check.js"
 import { sendBulkEmail } from "./mail.service.js"
 const annMsg = (title) => ("Announcement • " + title).slice(0, 500)
+const isTomorrow = (dateStr) => {
+  const d = new Date()
+  d.setDate(d.getDate() + 1)
+  return String(dateStr || "").slice(0, 10) === d.toISOString().slice(0, 10)
+}
 const activeUsers = () =>
   User.find({
     active: true,
@@ -60,12 +65,12 @@ export const noticeService = (Model) => ({
           subject: "EMS • Announcement: " + result.title,
           text: result.title + "\n\n" + (result.message || ""),
         })
-      else if (!id && Model === Holiday)
+      else if (!id && Model === Holiday && isTomorrow(result.date))
         await sendBulkEmail(recipients, {
-          subject: "EMS • Holiday added: " + result.title + " (" + result.date + ")",
-          text: "A company holiday has been scheduled:\n" + result.title + " on " + result.date + ".",
+          subject: "EMS • Holiday Reminder: " + result.title + " (" + result.date + ")",
+          text: "Reminder: Tomorrow (" + result.date + ") is a company holiday for " + result.title + ".",
         })
-      else if (id && Model === Holiday)
+      else if (id && Model === Holiday && isTomorrow(result.date))
         await sendBulkEmail(recipients, {
           subject: "EMS • Holiday updated: " + result.title + " (" + result.date + ")",
           text:
