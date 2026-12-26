@@ -47,3 +47,7 @@ Compare both login screens and all sidebar destinations at 1390, 390 and 320 CSS
 ### Holiday calendar
 
 Open Holidays in both portals. Check month navigation across December and January, Today, weekly days off, and selecting an upcoming holiday. On mobile, tap a marked date and verify the full title and date below the calendar. On an isolated test database, select a vacant future date as an admin and verify the prefilled date. Publish, rename and delete the holiday. Refresh the employee view after each change and verify that it remains read-only. Confirm the Announcements page still shows notices.
+
+### Task views
+
+With isolated demo data, open Tasks in both portals. Check overdue, today, the next seven days, later and completed counts. Filter by priority and a deadline group, then switch between Deadlines, Kanban and List. Verify the same tasks remain. Clear an empty search. Open task details, update an employee task to Completed with remarks, then refresh the admin page and search for those remarks. Confirm the task moved out of its previous deadline group.
