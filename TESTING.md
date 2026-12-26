@@ -43,3 +43,7 @@ In the Admin Console, hover a team segment, move the pointer slowly onto **Click
 ### Responsive portal checks
 
 Compare both login screens and all sidebar destinations at 1390, 390 and 320 CSS pixels. Check mobile record labels, action buttons, search, sorting direction, paging, filtered results and the attendance code legend. At desktop width verify column sorting and printable reports. Open the navigation drawer, account menu, notifications, employee form, profile editor and task boards. Check that controls stay within the viewport and the drawer close button is fully visible.
+
+### Holiday calendar
+
+Open Holidays in both portals. Check month navigation across December and January, Today, weekly days off, and selecting an upcoming holiday. On mobile, tap a marked date and verify the full title and date below the calendar. On an isolated test database, select a vacant future date as an admin and verify the prefilled date. Publish, rename and delete the holiday. Refresh the employee view after each change and verify that it remains read-only. Confirm the Announcements page still shows notices.

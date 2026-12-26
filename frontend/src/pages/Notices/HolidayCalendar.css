@@ -1,0 +1,135 @@
+.holiday-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 30%);
+  gap: 20px;
+  align-items: start;
+}
+.holiday-side {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.month-controls, .month-key, .date-caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.month-controls h2 { margin-right: auto; font-size: 1.25rem; }
+.month-controls button { padding: 7px 10px; }
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-block: 20px 16px;
+}
+.month-grid > * { background: var(--card); }
+.month-grid > b {
+  text-align: center;
+  font-size: .8rem;
+  padding: 10px 0;
+  color: var(--muted);
+}
+.month-grid > button {
+  display: block;
+  text-align: left;
+  padding: 10px 7px;
+  height: clamp(78px, 6.5vw, 104px);
+  border-radius: 0;
+  position: relative;
+}
+.month-grid button span {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.month-grid .weekly-off, .month-grid > span { background: var(--soft); color: var(--muted); }
+.month-grid .holiday-date { background: var(--tint); color: var(--brand); }
+.holiday-layout small { text-transform: none; letter-spacing: normal; font-size: .79rem; }
+.month-grid small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.3;
+  margin: 28px 0 0;
+  color: var(--brand);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.month-grid button[aria-current] span { background: var(--accent); color: white; }
+.month-grid button:hover { background: #efeffa; }
+.month-grid button[aria-pressed=true], .month-grid button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--brand);
+  border-radius: 6px;
+  outline-offset: -4px;
+}
+.month-key { flex-wrap: wrap; gap: 8px 16px; font-size: .8rem; color: var(--muted); }
+.month-key span::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  background: var(--brand);
+  border-radius: 50%;
+}
+.month-key span:nth-child(2)::before { background: #cbd0da; }
+.month-key span:last-child::before { background: var(--accent); }
+.date-caption { color: var(--brand); margin-bottom: 10px; font-weight: 600; }
+.holiday-agenda { max-height: 345px; overflow: auto; margin-top: 12px; }
+.holiday-agenda button {
+  display: grid;
+  grid-template-columns: 46px 1fr auto;
+  width: 100%;
+  text-align: left;
+  padding: 10px 6px;
+  gap: 12px;
+}
+.holiday-agenda button[aria-pressed=true] { background: var(--soft); }
+.holiday-agenda small { display: block; color: var(--muted); font-weight: 400; margin: 3px 0 0; }
+.holiday-agenda svg { color: var(--muted); width: 15px; }
+.date-tile {
+  text-align: center;
+  color: var(--brand);
+  background: var(--tint);
+  border-radius: 9px;
+  padding: 5px;
+  font-size: .72rem;
+  text-transform: uppercase;
+}
+.date-tile strong { display: block; font-size: 1.1rem; }
+@media (max-width: 1180px) {
+  .holiday-layout { grid-template-columns: minmax(0, 1fr); }
+  .holiday-side { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (max-width: 720px) {
+  .holiday-side { grid-template-columns: minmax(0, 1fr); }
+  .holiday-layout, .holiday-side { gap: 12px; }
+  .month-panel.panel { padding: 12px; }
+  .month-controls { gap: 2px; }
+  .month-controls h2 { font-size: 1rem; }
+  .month-controls button { padding: 6px; min-width: 36px; }
+  .month-grid > button { height: 48px; }
+  .month-grid button span { left: calc(50% - 13px); }
+  .month-grid small {
+    margin: 0;
+    position: absolute;
+    bottom: 6px;
+    left: calc(50% - 3px);
+    width: 6px;
+    height: 6px;
+    background: var(--brand);
+    border-radius: 50%;
+    font-size: 0;
+  }
+  .month-key { font-size: .74rem; gap: 8px; }
+}

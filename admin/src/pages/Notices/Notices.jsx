@@ -1,3 +1,4 @@
+import HolidayCalendar from "./HolidayCalendar"
 import { useState } from "react"
 import * as notices from "../../api/noticeApi"
 import { formatDate } from "../../components/Table/Table"
@@ -80,17 +81,20 @@ export default function Notices(props) {
   const [detecting, setDetecting] = useState(false)
   const name = holiday ? "holiday" : "announcement"
   const todayStr = today || new Date().toISOString().slice(0, 10)
-  const open = (row) =>
+  const [selected, select] = useState(() => props.holidays.find((h) => h.date >= todayStr)?.date || todayStr)
+  const open = (row, date) =>
     edit({
       title: (row ? "Edit " : "New ") + name,
-      initial: row,
+      initial: row || (date ? { date } : {}),
       fields: ["title", holiday ? "date:date" : "message:textarea"],
       action: row ? "Save changes" : "Publish",
-      submit: (data) => {
+      submit: async (data) => {
         if (holiday && data.date && String(data.date).slice(0, 10) < todayStr) {
           throw new Error("Holiday date cannot be in the past.")
         }
-        return row ? api.update(row._id, data) : api.create(data)
+        if (row) await api.update(row._id, data)
+        else await api.create(data)
+        if (holiday) select(data.date)
       },
     })
 
@@ -125,9 +129,12 @@ export default function Notices(props) {
     }
   }
 
-  const visibleRows = holiday
-    ? (props[section] || []).filter((row) => String(row.date || "").slice(0, 10) >= todayStr)
-    : props[section] || []
+  const remove = (row) => edit({
+    title: "Delete " + name + "?",
+    note: row.title + (holiday ? " · " + formatDate(row.date) : ""),
+    action: "Delete",
+    submit: () => api.remove(row._id),
+  })
 
   return (
     <>
@@ -151,40 +158,24 @@ export default function Notices(props) {
           </div>
         </div>
       )}
-      {!visibleRows.length && <p>No {section} yet</p>}
-      <div className="notice-list">
-        {visibleRows.map((row) => (
-          <section className="panel" key={row._id}>
-            <p>
-              {holiday
-                ? (row.date >= today ? "Upcoming · " : "Past · ") + formatDate(row.date)
-                : formatDate(row.createdAt)}
-            </p>
-            <h2>{row.title}</h2>
-            {row.message && <div className="whitespace-pre-wrap">{row.message}</div>}
-            {admin && (
+      {holiday ? (
+        <HolidayCalendar {...props} selected={selected} select={select} open={open} remove={remove} />
+      ) : (
+        <div className="notice-list">
+          {!props.announcements.length && <p>No announcements yet</p>}
+          {props.announcements.map((row) => (
+            <section className="panel" key={row._id}>
+              <p>{formatDate(row.createdAt)}</p>
+              <h2>{row.title}</h2>
+              <div className="whitespace-pre-wrap">{row.message}</div>
               <div className="flex gap-2 mt-3">
-                <button type="button" className="btn-outline" onClick={() => open(row)}>
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="btn-danger"
-                  onClick={() =>
-                    edit({
-                      title: "Delete " + name + "?",
-                      action: "Delete",
-                      submit: () => api.remove(row._id),
-                    })
-                  }
-                >
-                  Delete
-                </button>
+                <button type="button" className="btn-outline" onClick={() => open(row)}>Edit</button>
+                <button type="button" className="btn-danger" onClick={() => remove(row)}>Delete</button>
               </div>
-            )}
-          </section>
-        ))}
-      </div>
+            </section>
+          ))}
+        </div>
+      )}
     </>
   )
 }
