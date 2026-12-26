@@ -28,3 +28,10 @@ Use fictional accounts on an isolated development replica set. Keep SMTP disable
 3. Promote a test employee with Salary as the only module. Select a different employee in Generate salary. With ₹25,000 basic pay and ₹1,500 deductions, verify ₹23,500 net. While the dialog stays open, revoke Salary from a separate Super Admin session. Refocus the restricted window. The dialog must close, the link must disappear and the old session must no longer return payroll data.
 4. Check a shift starting at 22:30 IST after midnight. At 02:30 the elapsed time should be 4.00 hours. A second check-in must fail until checkout. After 24 hours, an unfinished shift should require correction.
 5. Reject yesterday on holiday creation and date edits. Check the tomorrow calculation against the Asia/Kolkata date near midnight.
+
+### Loading states in both portals
+
+1. In a signed-out tab, enable network throttling and preserve the Network log. Open /login and submit an incorrect test password. The button should keep its label, show progress and block repeat submits. The error should appear in the same form.
+2. Sign in successfully. Verify one login POST and a dashboard request without a second document request or another token refresh. Only the workspace may show skeletons after sign-in.
+3. Reload a protected page. Check for a small session indicator, then a placeholder for the requested page. Check profile, settings, announcements, holidays and salary preview on mobile and desktop. No sign-in placeholder should appear.
+4. Enable reduced motion. Check that the progress indicators remain visible without sweeping or pulsing. Refocus the window and verify that a background refresh keeps current content visible.

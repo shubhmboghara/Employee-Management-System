@@ -86,10 +86,11 @@ function SlipPreview({ row, notify }) {
       </div>
       <div className="slip-frame-wrap">
         {loading && (
-          <div className="slip-loading">
-            <FiFileText size={28} style={{ margin: "0 auto" }} />
-            <strong>Rendering salary slip preview…</strong>
-            <p>Fetching official A4 PDF document</p>
+          <div className="slip-frame delayed-placeholder p-8 space-y-6" role="status" aria-label="Preparing salary slip">
+            <span className="skeleton w-1/3 h-6" />
+            <span className="skeleton w-2/3" />
+            <span className="skeleton h-24" />
+            <span className="skeleton ml-auto w-1/4" />
           </div>
         )}
         {!loading && error && (

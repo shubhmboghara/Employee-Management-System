@@ -1,7 +1,7 @@
 import Skeleton from "./components/Skeleton/Skeleton"
 import { useEffect, useState, useRef, lazy, Suspense } from "react"
 import { useDispatch, useSelector } from "react-redux"
-import { Routes, Route, Navigate, useLocation } from "react-router-dom"
+import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import {
   FiGrid,
@@ -23,8 +23,10 @@ import { auth } from "./api/authApi"
 import { getDashboard } from "./api/dashboardApi"
 import { notifications, markAllRead } from "./api/notificationApi"
 import { loaded } from "./features/workspaceSlice"
-const Login = lazy(() => import("./components/Login/Login"))
-const Dashboard = lazy(() => import("./pages/Dashboard/Dashboard"))
+import Login from "./components/Login/Login"
+
+const importDashboard = () => import("./pages/Dashboard/Dashboard")
+const Dashboard = lazy(importDashboard)
 const Settings = lazy(() => import("./pages/Settings/Settings"))
 const Salary = lazy(() => import("./pages/Salary/Salary"))
 const Tasks = lazy(() => import("./pages/Tasks/Tasks"))
@@ -34,9 +36,10 @@ const Leaves = lazy(() => import("./pages/Leaves/Leaves"))
 const Attendance = lazy(() => import("./pages/Attendance/Attendance"))
 export default function App() {
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const dispatch = useDispatch(),
     { data } = useSelector((s) => s.workspace)
-  const [state, set] = useState("loading"),
+  const [state, set] = useState("checking"),
     [open, show] = useState(false),
     [compact, collapse] = useState(false),
     [toast, setToast] = useState({ id: 0, text: "" }),
@@ -45,17 +48,30 @@ export default function App() {
   const modalSeq = useRef(0)
   const notify = (text) => setToast((prev) => ({ id: prev.id + 1, text: String(text || "") }))
   const edit = (next) => setModal(next ? { ...next, _key: ++modalSeq.current } : null)
-  async function load() {
+  async function load(preloadDashboard = false) {
     const seq = ++loadSeq.current
-    const payload = await getDashboard()
+    const [payload] = await Promise.all([
+      getDashboard(),
+      preloadDashboard === true && importDashboard(),
+    ])
     if (seq !== loadSeq.current) return
     dispatch(loaded(payload))
     set("ready")
   }
+  function handleSessionError(error) {
+    set([401, 403].includes(error.status ?? error.response?.status) ? "login" : "error")
+  }
+  async function openWorkspace(user, path = pathname) {
+    if (user.role !== "Employee") return set("login")
+    set("loading")
+    await load(["/", "/login", "/activate"].includes(path))
+  }
+  function signedIn(user) {
+    navigate("/", { replace: true })
+    return openWorkspace(user, "/").catch(handleSessionError)
+  }
   useEffect(() => {
-    refresh()
-      .then((user) => (user.role === "Employee" ? load() : set("login")))
-      .catch((e) => set([401, 403].includes(e.status ?? e.response?.status) ? "login" : "error"))
+    refresh().then(openWorkspace).catch(handleSessionError)
   }, [])
   useEffect(() => {
     if (state !== "ready") return
@@ -86,13 +102,11 @@ export default function App() {
     const t = setTimeout(() => setToast((prev) => (prev.id === toast.id ? { id: prev.id, text: "" } : prev)), 3500)
     return () => clearTimeout(t)
   }, [toast.id, toast.text])
-  if (state === "login")
-    return (
-      <Suspense fallback={<Skeleton path="/login" />}>
-        <Login />
-      </Suspense>
-    )
-  if (state === "loading") return <Skeleton full path="/login" />
+  if (state === "checking")
+    return <div className="session-progress" role="progressbar" aria-label="Checking session" />
+  if (state === "login") return <Login onSignedIn={signedIn} />
+  if (state === "loading")
+    return <Skeleton full path={pathname} admin={false} />
   if (state === "error")
     return (
       <main className="signin">

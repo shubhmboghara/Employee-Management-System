@@ -185,6 +185,7 @@ export default function Form({
   }, [busy])
   async function save(event) {
     event.preventDefault()
+    if (busy) return
     set(true)
     fail("")
     try {
@@ -250,9 +251,10 @@ export default function Form({
           aria-busy={busy}
           aria-label={action}
           disabled={busy}
-          className={"primary hover-lift " + (onCancel ? "" : "w-full")}
+          className={"primary relative hover-lift " + (onCancel ? "" : "w-full")}
         >
-          {busy ? <span aria-hidden="true" className="skeleton w-24 my-1" /> : action}
+          {action}
+          {busy && <span aria-hidden="true" className="action-progress" />}
         </button>
       </div>
     </form>

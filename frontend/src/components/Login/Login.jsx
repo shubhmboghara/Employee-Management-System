@@ -3,7 +3,8 @@ import { motion } from "framer-motion"
 import Form from "../Form/Form"
 import { auth } from "../../api/authApi"
 import { Brand } from "../Sidebar/Sidebar"
-export default function Login() {
+export default function Login({ onSignedIn }) {
+  const [pending, setPending] = useState(false)
   const [mode, set] = useState(location.pathname === "/activate" ? "reset-password" : "login"),
     [email, save] = useState(""),
     [note, message] = useState("")
@@ -11,8 +12,9 @@ export default function Login() {
     reset = mode === "reset-password"
   const title = login ? "Employee Sign In" : reset ? "Verify your email" : "Request a code"
   async function submit(data) {
-    await auth(mode, data)
-    if (login) return location.replace("/")
+    setPending(true)
+    const result = await auth(mode, data).finally(() => setPending(false))
+    if (login) return onSignedIn(result.user)
     save(data.email)
     set(reset ? "login" : "reset-password")
     message(
@@ -60,17 +62,17 @@ export default function Login() {
         />
         <div className="flex flex-wrap mt-4 justify-center">
           {!login && (
-            <button type="button" onClick={() => switchMode("login")}>
+            <button type="button" disabled={pending} onClick={() => switchMode("login")}>
               Sign in
             </button>
           )}
           {(login || reset) && (
-            <button type="button" onClick={() => switchMode("forgot-password")}>
+            <button type="button" disabled={pending} onClick={() => switchMode("forgot-password")}>
               {login ? "Forgot password?" : "Resend code"}
             </button>
           )}
           {login && (
-            <button type="button" onClick={() => switchMode("reset-password")}>
+            <button type="button" disabled={pending} onClick={() => switchMode("reset-password")}>
               Activate account
             </button>
           )}

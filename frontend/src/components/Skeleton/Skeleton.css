@@ -5,8 +5,20 @@
     border-radius: 6px;
     background: var(--line);
   }
-  button .skeleton {
-    background: color-mix(in srgb, var(--card) 40%, transparent);
+  .pending-sidebar .skeleton {
+    background: rgb(255 255 255 / 12%);
+  }
+  .session-progress {
+    height: 3px;
+    width: 35%;
+    background: currentColor;
+  }
+  .action-progress {
+    position: absolute;
+    inset: auto 10% 3px;
+    height: 2px;
+    background: currentColor;
+    border-radius: 2px;
   }
   @media (prefers-reduced-motion: no-preference) {
     .skeleton {
@@ -14,8 +26,25 @@
       background-size: 250% 100%;
       animation: sweep 1.6s linear infinite;
     }
-    button .skeleton {
-      background-image: linear-gradient(105deg, transparent 35%, #ffffff12 50%, transparent 65%);
+    .delayed-placeholder {
+      animation: reveal-placeholder 120ms 150ms backwards;
+    }
+    .session-progress {
+      animation: session-slide 1.2s ease-in-out infinite alternate,
+        reveal-placeholder 120ms 150ms backwards;
+    }
+    .action-progress {
+      animation: action-pulse 800ms ease-in-out infinite alternate;
+    }
+    @keyframes reveal-placeholder {
+      from { opacity: 0; }
+    }
+    @keyframes session-slide {
+      to { transform: translateX(185%); }
+    }
+    @keyframes action-pulse {
+      from { transform: scaleX(.2); }
+      to { transform: scaleX(.9); }
     }
     @keyframes sweep {
       from {

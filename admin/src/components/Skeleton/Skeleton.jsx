@@ -18,7 +18,7 @@ function Dashboard({ admin }) {
   return (
     <>
       <div className="overview">
-        <div className="space-y-3 w-64">
+        <div className="space-y-3 w-64 max-w-full">
           <Block size="h-8" />
           <Block size="w-4/5" />
         </div>
@@ -98,34 +98,40 @@ function Records() {
 }
 
 export default function Skeleton({ path = "/", admin = true, full = false }) {
-  if (path === "/login" || path === "/activate")
-    return (
-      <div aria-label="Loading sign in" role="group" aria-busy="true" className="signin">
-        <div className="credentials space-y-6">
-          <Block size="w-1/3" />
-          <Block size="w-2/3 h-10" />
-          <Block />
-          <Block size="h-12" />
-          <Block size="h-12" />
-          <Block size="h-12" />
-        </div>
-      </div>
-    )
-  const cards = ["/settings", "/profile", "/announcements", "/holidays"].includes(path)
+  const dashboard = ["/", "/login", "/activate"].includes(path)
+  const notices = ["/announcements", "/holidays"].includes(path)
   const content = (
     <div
       role="group"
       aria-label="Loading workspace"
       aria-busy="true"
-      className="grid min-w-0 gap-5"
+      className={full ? "grid min-w-0 gap-5" : "grid min-w-0 gap-5 delayed-placeholder"}
     >
-      {full && path !== "/" && <Block size="w-48 h-8" />}
-      {path === "/" ? (
+      {full && !dashboard && <Block size="w-48 h-8" />}
+      {dashboard ? (
         <Dashboard admin={admin} />
-      ) : cards ? (
+      ) : notices ? (
+        [1, 2, 3].map((i) => (
+          <section className="panel space-y-3" key={i}>
+            <Block size="w-1/4" />
+            <Block size="w-3/4" />
+          </section>
+        ))
+      ) : path === "/profile" ? (
+        <section className="panel max-w-2xl space-y-6">
+          <Block size="size-16 rounded-full" />
+          {[1, 2, 3, 4].map((i) => <Block key={i} size="w-2/3" />)}
+        </section>
+      ) : path === "/settings" ? (
         <div className="pairs">
-          <Card />
-          <Card />
+          {(admin ? [1, 2] : [1]).map((i) => (
+            <section key={i} className="panel space-y-5">
+              <Block size="w-1/3" />
+              <Block size="h-10" />
+              <Block size="h-10" />
+              <Block size="h-10 w-32" />
+            </section>
+          ))}
         </div>
       ) : (
         <Records />
@@ -135,9 +141,9 @@ export default function Skeleton({ path = "/", admin = true, full = false }) {
   if (!full) return content
   return (
     <>
-      <aside aria-hidden="true">
+      <aside aria-hidden="true" className="pending-sidebar">
         <Block size="w-32 h-8 my-4" />
-        {Array.from({ length: 10 }, (_, i) => (
+        {Array.from({ length: admin ? 12 : 9 }, (_, i) => (
           <Block key={i} size="w-4/5 my-4" />
         ))}
       </aside>
