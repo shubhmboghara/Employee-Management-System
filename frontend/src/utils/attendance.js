@@ -25,8 +25,8 @@ export function attendanceRows(
   end,
 ) {
   if (!start || !end) return attendance
-  const rows = attendance.filter((r) => r.date >= start && r.date <= end)
-  const taken = new Set(rows.map((r) => r.date + r.employee._id))
+  const rows = attendance.filter((r) => r?.employee?._id && r.date >= start && r.date <= end)
+  const taken = new Set(rows.map((r) => r.date + r.employee?._id))
   for (let day = new Date(start); day <= new Date(end); day.setUTCDate(day.getUTCDate() + 1)) {
     const date = day.toISOString().slice(0, 10)
     const status =
