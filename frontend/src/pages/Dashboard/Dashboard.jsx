@@ -15,12 +15,62 @@ import {
 } from "recharts"
 import { FiPlus, FiUsers, FiClock, FiCalendar, FiCheckSquare, FiArrowUpRight } from "react-icons/fi"
 import { summary } from "../../utils/dashboard"
-import { attendanceRows } from "../../utils/attendance"
+import { attendanceRows, time, hours } from "../../utils/attendance"
 import { inr, badge, formatDate, formatMonth } from "../../components/Table/Table"
 import { applyLeave } from "../Leaves/Leaves"
 import { Punch } from "../Attendance/Attendance"
 import { downloadSlip } from "../../api/salaryApi"
 const colors = ["#7164ed", "#45bba9", "#ffaf70", "#89afff", "#d395d8", "#929bb0"]
+function ChartTooltip({ active, payload, weekly }) {
+  if (!active || !payload?.length) return null
+  const row = payload[0]?.payload
+  if (!row) return null
+  const items = weekly
+    ? ["Present", "Leave", "Absent", "Pending"]
+        .filter((key) => key !== "Pending" || row[key] > 0)
+        .map((key, i) => ({
+          key,
+          label: key === "Pending" ? "Not checked in" : key,
+          value: row[key] ?? 0,
+          color: key === "Pending" ? "#929bb0" : colors[i],
+        }))
+    : [{ key: "Payroll", label: "Net payroll", value: inr(row.Payroll ?? 0), color: colors[0] }]
+  return (
+    <div className="chart-tooltip">
+      <div className="chart-tooltip-title">{weekly ? row.fullDate || row.name : row.fullMonth || row.name}</div>
+      {items.map((item) => (
+        <div className="chart-tooltip-row" key={item.key}>
+          <span className="chart-tooltip-label">
+            <span className="chart-tooltip-dot" style={{ background: item.color }} />
+            {item.label}
+          </span>
+          <span className="chart-tooltip-val">{item.value}</span>
+        </div>
+      ))}
+      <div className="chart-tooltip-hint">Click for details →</div>
+    </div>
+  )
+}
+function PieTooltip({ active, payload, total }) {
+  if (!active || !payload?.length) return null
+  const item = payload[0]?.payload
+  if (!item) return null
+  const pct = total ? Math.round((item.value / total) * 100) : 0
+  return (
+    <div className="chart-tooltip">
+      <div className="chart-tooltip-title">{item.name}</div>
+      <div className="chart-tooltip-row">
+        <span className="chart-tooltip-label">
+          <span className="chart-tooltip-dot" style={{ background: item.fill || colors[0] }} />
+          Employees
+        </span>
+        <span className="chart-tooltip-val">
+          {item.value} ({pct}%)
+        </span>
+      </div>
+    </div>
+  )
+}
 function Clock() {
   const [date, set] = useState(new Date())
   useEffect(() => {
@@ -74,53 +124,79 @@ function List({ title, to, rows, render }) {
     </section>
   )
 }
-function Breakdown({ title, data }) {
+function Breakdown({ title, data, onSelect }) {
   const total = data.reduce((sum, row) => sum + row.value, 0)
   return (
     <section className="panel">
       <div className="row">
-        <h2>{title}</h2>
+        <div>
+          <h2>{title}</h2>
+          {onSelect && <p className="chart-hint">Click any status to view dates</p>}
+        </div>
         <p>{total} total</p>
       </div>
-      {data.map(({ name, value }, index) => (
-        <div className="progress-row" key={name}>
-          <div className="row">
-            <span>{name}</span>
-            <b>{value}</b>
+      {data.map(({ name, value }, index) => {
+        const pct = total ? Math.round((value / total) * 100) : 0
+        const barColor =
+          title === "Task status"
+            ? [colors[2], colors[0], colors[1]][index]
+            : [colors[1], colors[2], colors[3], "#eb8793", colors[0]][index]
+        const inner = (
+          <>
+            <div className="row">
+              <span>{name}</span>
+              <span>
+                <b>{value}</b>
+                <span className="progress-pct">{pct}%</span>
+              </span>
+            </div>
+            <div className="track">
+              <div style={{ width: (total ? (value / total) * 100 : 0) + "%", background: barColor }} />
+            </div>
+          </>
+        )
+        return onSelect ? (
+          <button
+            type="button"
+            className="progress-btn"
+            key={name}
+            onClick={() => onSelect({ name, value, pct })}
+          >
+            {inner}
+          </button>
+        ) : (
+          <div className="progress-row" key={name}>
+            {inner}
           </div>
-          <div className="track">
-            <div
-              style={{
-                width: (total ? (value / total) * 100 : 0) + "%",
-                background:
-                  title === "Task status"
-                    ? [colors[2], colors[0], colors[1]][index]
-                    : [colors[1], colors[2], colors[3], "#eb8793", colors[0]][index],
-              }}
-            />
-          </div>
-        </div>
-      ))}
+        )
+      })}
     </section>
   )
 }
 function Ring({ data, title }) {
   const total = data.reduce((a, b) => a + b.value, 0)
+  const chartData = data.map((r, i) => ({ ...r, fill: colors[i % 6] }))
   return (
-    <section className="panel">
+    <section className="panel chart-panel">
       <h2>{title}</h2>
       <div className="distribution">
-        <div className="relative">
-          <PieChart width={155} height={180}>
+        <div className="relative" style={{ width: 176, height: 180 }}>
+          <PieChart width={176} height={180}>
             <Pie
-              data={data.map((r, i) => ({ ...r, fill: colors[i % 6] }))}
+              data={chartData}
               dataKey="value"
-              innerRadius={54}
-              outerRadius={75}
+              nameKey="name"
+              innerRadius={56}
+              outerRadius={78}
               paddingAngle={2}
               cornerRadius={4}
               stroke="none"
               isAnimationActive={false}
+            />
+            <Tooltip
+              content={<PieTooltip total={total} />}
+              allowEscapeViewBox={{ x: false, y: false }}
+              wrapperStyle={{ zIndex: 40, pointerEvents: "none", outline: "none" }}
             />
           </PieChart>
           <strong>
@@ -131,10 +207,10 @@ function Ring({ data, title }) {
           </strong>
         </div>
         <div className="grow min-w-32">
-          {data.map((r, i) => (
+          {chartData.map((r, i) => (
             <div className="row py-1" key={i}>
               <p>
-                <i style={{ background: colors[i % 6] }} />
+                <i style={{ background: r.fill }} />
                 {r.name}
               </p>
               {r.value}
@@ -148,7 +224,7 @@ function Ring({ data, title }) {
 function Trends({ weekly, monthly }) {
   const Chart = weekly ? BarChart : AreaChart
   return (
-    <section className="panel">
+    <section className="panel chart-panel">
       <div className="row flex-wrap">
         <h2>{weekly ? "Weekly attendance" : "Salary expenses"}</h2>
         <p className="legend">
@@ -169,7 +245,7 @@ function Trends({ weekly, monthly }) {
       )}
       <div className={weekly ? "h-52 mt-6" : "h-44 mt-3"}>
         <ResponsiveContainer width="100%" height="100%">
-          <Chart data={weekly || monthly} margin={{ left: 0, right: 10, top: 8, bottom: 0 }}>
+          <Chart data={weekly || monthly} margin={{ left: 0, right: 12, top: 10, bottom: 0 }}>
             <defs>
               <linearGradient id="salaryFill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={colors[0]} stopOpacity={0.23} />
@@ -179,16 +255,23 @@ function Trends({ weekly, monthly }) {
             <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="var(--line)" />
             <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} tickMargin={8} />
             <YAxis
-              width={weekly ? 26 : 42}
+              width={weekly ? 26 : 48}
               axisLine={false}
               tickLine={false}
               allowDecimals={false}
               fontSize={11}
-              tickFormatter={(n) => (n >= 1000 ? n / 1000 + "k" : n)}
+              tickFormatter={(n) => (n >= 1000 ? Math.round(n / 1000) + "k" : n)}
             />
             <Tooltip
-              contentStyle={{ background: "var(--card)", borderRadius: 12 }}
-              cursor={{ fill: "#88888822" }}
+              content={<ChartTooltip weekly={Boolean(weekly)} />}
+              allowEscapeViewBox={{ x: false, y: false }}
+              offset={14}
+              wrapperStyle={{ zIndex: 40, pointerEvents: "none", outline: "none" }}
+              cursor={
+                weekly
+                  ? { fill: "rgba(113, 100, 237, 0.08)", radius: 6 }
+                  : { stroke: colors[0], strokeWidth: 1.5, strokeDasharray: "4 4" }
+              }
             />
             {weekly ? (
               ["Present", "Leave", "Absent"].map((key, i) => (
@@ -209,7 +292,8 @@ function Trends({ weekly, monthly }) {
                 stroke={colors[0]}
                 strokeWidth={2.5}
                 fill="url(#salaryFill)"
-                dot={{ r: 3, fill: colors[0], stroke: "var(--card)", strokeWidth: 2 }}
+                dot={{ r: 3.5, fill: colors[0], stroke: "var(--card)", strokeWidth: 2 }}
+                activeDot={{ r: 6, fill: colors[0], stroke: "#fff", strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             )}
@@ -238,6 +322,51 @@ export default function Dashboard(props) {
     />
   )
   const month = attendanceRows(props, today.slice(0, 7) + "-01", today)
+  const openAttendanceStatus = ({ name }) => {
+    const rows = month.filter((r) => r.status === name)
+    edit({
+      title: name + " · " + formatMonth(today.slice(0, 7)),
+      content: (
+        <>
+          <div className="detail-summary">
+            <div className="detail-stat">
+              <span>Status</span>
+              <strong>{name}</strong>
+            </div>
+            <div className="detail-stat">
+              <span>Days</span>
+              <strong>{rows.length}</strong>
+            </div>
+          </div>
+          <div className="detail-list">
+            {!rows.length && <p>No {name.toLowerCase()} records this month.</p>}
+            {rows.map((r, i) => (
+              <div className="detail-row" key={r._id || r.date + i}>
+                <div>
+                  <strong>{formatDate(r.date)}</strong>
+                  <p>
+                    {r.checkIn
+                      ? time(r.checkIn) + " – " + (r.checkOut ? time(r.checkOut) : "Open")
+                      : "No check-in recorded"}
+                  </p>
+                </div>
+                <div className="detail-row-meta">
+                  {badge(r.status)}
+                  {r.checkIn && <p>{hours(r) === "Missing checkout" ? "Missing checkout" : hours(r) + " hrs"}</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="detail-footer">
+            <p>{rows.length} day(s) shown</p>
+            <Link to="/attendance" className="btn-outline" onClick={() => edit(null)}>
+              Open attendance <FiArrowUpRight />
+            </Link>
+          </div>
+        </>
+      ),
+    })
+  }
   return (
     <>
       <section className="overview">
@@ -294,6 +423,7 @@ export default function Dashboard(props) {
             </section>
             <Breakdown
               title="Attendance this month"
+              onSelect={openAttendanceStatus}
               data={["Present", "Late", "Half Day", "Absent", "On Leave"].map((name) => ({
                 name,
                 value: month.filter((row) => row.status === name).length,

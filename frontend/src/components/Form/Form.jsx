@@ -24,12 +24,35 @@ export const label = (key) =>
   LABELS[key] || key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase())
 export function Modal({ title, close, children }) {
   const ref = useRef()
+  const closeRef = useRef(close)
   const titleId = useId()
   useEffect(() => {
-    ref.current.showModal()
+    closeRef.current = close
+  }, [close])
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog.open) dialog.showModal()
+    if ("closedBy" in HTMLDialogElement.prototype) return
+    const outside = (e) => {
+      const r = dialog.getBoundingClientRect()
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
+    }
+    let pressedOutside = false
+    const onDown = (e) => {
+      pressedOutside = outside(e)
+    }
+    const onUp = (e) => {
+      if (pressedOutside && outside(e)) closeRef.current()
+    }
+    dialog.addEventListener("pointerdown", onDown)
+    dialog.addEventListener("pointerup", onUp)
+    return () => {
+      dialog.removeEventListener("pointerdown", onDown)
+      dialog.removeEventListener("pointerup", onUp)
+    }
   }, [])
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onCancel={close}>
+    <dialog ref={ref} closedby="any" aria-labelledby={titleId} onCancel={close} onClose={close}>
       <div className="row mb-5">
         <h2 id={titleId}>{title}</h2>
         <button type="button" aria-label="Close" onClick={close}>

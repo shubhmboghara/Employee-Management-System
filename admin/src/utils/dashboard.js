@@ -9,9 +9,20 @@ export function summary(props) {
   const week = attendanceRows(props, previous(today, 6), today)
   const daily = (date) => {
     const rows = week.filter((r) => r.date === date)
-    const dayName = new Date(date).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })
-    const isOff = offDays.includes(String(new Date(date).getUTCDay()))
+    const parsed = new Date(date + "T00:00:00Z")
+    const dayName = parsed.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })
+    const fullDate = parsed.toLocaleDateString("en-GB", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    })
+    const isOff = offDays.includes(String(parsed.getUTCDay()))
     return {
+      date,
+      fullDate,
+      isOff,
       name: isOff ? dayName + " (Off)" : dayName,
       Present: rows.filter((r) => ["Present", "Late", "Half Day"].includes(r.status)).length,
       Absent: rows.filter((r) => r.status === "Absent").length,
@@ -21,13 +32,21 @@ export function summary(props) {
   }
   const weekly = Array.from({ length: 7 }, (_, i) => daily(previous(today, 6 - i)))
   const distribution = departments.map((d) => ({
+    departmentId: d._id,
     name: d.name,
     value: employees.filter((e) => e.department?._id === d._id).length,
   }))
   const monthly = Array.from({ length: 6 }, (_, i) => {
     const month = monthAt(today, 5 - i)
+    const parsed = new Date(month + "-01T00:00:00Z")
     return {
-      name: new Date(month + "-01").toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }),
+      month,
+      fullMonth: parsed.toLocaleDateString("en-GB", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }),
+      name: parsed.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }),
       Payroll: salary.filter((r) => r.month === month).reduce((sum, r) => sum + r.net, 0),
     }
   })

@@ -210,7 +210,7 @@ export default function App() {
           )}
         </Modal>
       )}
-      {toast.text && <div role="status">{toast.text}</div>}
+      {toast.text && <div className="toast" role="status">{toast.text}</div>}
     </div>
   )
 }
