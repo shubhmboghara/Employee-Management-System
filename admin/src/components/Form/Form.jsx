@@ -22,7 +22,7 @@ const PLACEHOLDERS = {
 }
 export const label = (key) =>
   LABELS[key] || key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase())
-export function Modal({ title, close, children }) {
+export function Modal({ title, close, className = "", children }) {
   const ref = useRef()
   const closeRef = useRef(close)
   const titleId = useId()
@@ -52,7 +52,14 @@ export function Modal({ title, close, children }) {
     }
   }, [])
   return (
-    <dialog ref={ref} closedby="any" aria-labelledby={titleId} onCancel={close} onClose={close}>
+    <dialog
+      ref={ref}
+      className={className || undefined}
+      closedby="any"
+      aria-labelledby={titleId}
+      onCancel={close}
+      onClose={close}
+    >
       <div className="row mb-5">
         <h2 id={titleId}>{title}</h2>
         <button type="button" aria-label="Close" onClick={close}>

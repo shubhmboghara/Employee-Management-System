@@ -199,7 +199,7 @@ export default function App() {
         </motion.main>
       </div>
       {modal && (
-        <Modal key={modal._key} title={modal.title} close={close}>
+        <Modal key={modal._key} title={modal.title} className={modal.className} close={close}>
           {modal.content || (
             <Form
               key={modal._key}

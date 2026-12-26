@@ -39,7 +39,21 @@ export const sendCode = async (user) => {
     baseUrl +
     path
   await sendEmail(
-    { to: user.email, subject: "EMS • Verify your email", text },
+    {
+      to: user.email,
+      subject: "EMS • Verify your email",
+      text,
+      meta: {
+        badge: user.verified ? "Password Reset" : "Activation",
+        tone: "brand",
+        otp: code,
+        cta: {
+          label: user.verified ? "Reset password" : "Activate account",
+          url: baseUrl + path,
+        },
+        footerNote: "If you did not request this code, you can safely ignore this email.",
+      },
+    },
     { strict: true },
   )
 }
