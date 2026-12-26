@@ -5,6 +5,7 @@ import { today } from "../utils/date.js"
 import { check, pick } from "../utils/check.js"
 import { hasPermission } from "../middleware/auth.middleware.js"
 import { sendBulkEmail } from "./mail.service.js"
+import { recordAudit } from "./audit.service.js"
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 export const reportService = async (body, user) => {
   const showPay = hasPermission(user, "employees") || hasPermission(user, "salary")
@@ -27,7 +28,7 @@ export const reportService = async (body, user) => {
     today: today(),
   }
 }
-export const settingsService = async (body) => {
+export const settingsService = async (body, actor) => {
   const settings = await office()
   const prevStart = settings.startTime
   const prevEnd = settings.endTime
@@ -53,6 +54,21 @@ export const settingsService = async (body) => {
     saved.startTime !== prevStart || saved.endTime !== prevEnd || saved.weeklyOff !== prevOff ||
     saved.leavePolicy !== prevPolicy
   if (changed) {
+    await recordAudit({
+      actor,
+      action: "settings.update",
+      module: "settings",
+      targetType: "Settings",
+      targetId: "office",
+      targetLabel: "Office settings",
+      summary: "Updated office schedule / leave policy settings",
+      changes: [
+        { field: "startTime", from: prevStart, to: saved.startTime },
+        { field: "endTime", from: prevEnd, to: saved.endTime },
+        { field: "weeklyOff", from: prevOff, to: saved.weeklyOff },
+        { field: "leavePolicy", from: prevPolicy, to: saved.leavePolicy },
+      ],
+    })
     const users = await User.find({
       active: true,
       $or: [{ role: "Employee" }, { employeeId: { $exists: true, $ne: null } }],

@@ -12,6 +12,8 @@ import {
   FiUser,
   FiSettings,
   FiLogOut,
+  FiClock,
+  FiFolder,
 } from "react-icons/fi"
 import { useState, useRef, useEffect } from "react"
 import { formatDateTime } from "../Table/Table"
@@ -22,6 +24,8 @@ const iconFor = (cat) => {
   if (cat === "announcement") return <FiRadio />
   if (cat === "holiday") return <FiSun />
   if (cat === "role") return <FiShield />
+  if (cat === "attendance") return <FiClock />
+  if (cat === "document") return <FiFolder />
   return <FiBell />
 }
 export default function Navbar({ title, toggle, user, notifications, read, readAll, logout }) {

@@ -28,5 +28,10 @@ export const User = model("User", {
   city: String,
   state: String,
   pin: { type: String, match: /^[1-9]\d{5}$/ },
+  emergencyContact: {
+    name: { type: String, trim: true, maxLength: 200 },
+    relation: { type: String, trim: true, maxLength: 80 },
+    phone: { type: String, match: /^[6-9]\d{9}$/ },
+  },
   image: String,
 })

@@ -425,6 +425,194 @@ try {
   assert.equal((await call(admin, "/admins")).length, 1)
   assert.ok((await call(admin, "/employees")).some((e) => e._id === employee))
   console.log("PASS RBAC permissions, super admin promote/update/demote")
+
+  // ===== HRMS UPGRADES END-TO-END INTEGRATION TESTS =====
+  // 1. Attendance Regularization
+  const empA = await call("", "/auth/employee/login", "POST", { email: a.user.email, password })
+  const empB = await call("", "/auth/employee/login", "POST", { email: b.user.email, password })
+  const regReq = {
+    date: day,
+    requestType: "Missing Both",
+    requestedStatus: "Present",
+    requestedCheckIn: "09:15",
+    requestedCheckOut: "18:00",
+    reason: "Biometric reader offline",
+  }
+  const reg = await call(empA.accessToken, "/regularizations", "POST", regReq, 201)
+  await call(empA.accessToken, "/regularizations", "POST", regReq, 409)
+  await call(empA.accessToken, "/regularizations/" + reg._id, "PATCH", { status: "Approved" }, 403)
+  await call(admin, "/regularizations/" + reg._id, "PATCH", { status: "Rejected" }, 400)
+  await call(admin, "/regularizations/" + reg._id, "PATCH", { status: "Rejected", feedback: "Please confirm exact out time" })
+  const reg2 = await call(empA.accessToken, "/regularizations", "POST", { ...regReq, requestedCheckOut: "18:10" }, 201)
+  await call(admin, "/regularizations/" + reg2._id, "PATCH", { status: "Approved" })
+  const empAAtt = await call(empA.accessToken, "/attendance")
+  const synced = empAAtt.find((x) => x.date === day)
+  assert.ok(synced && synced.status === "Present" && synced.reason.includes("Regularized:"))
+  assert.equal((await call(empB.accessToken, "/regularizations")).length, 0)
+  console.log("PASS attendance regularization workflow & attendance sync")
+
+  // 2. Profile upgrade (emergency contact) & Career/Salary History
+  await call(empA.accessToken, "/profile", "PATCH", { emergencyContactPhone: "12345" }, 400)
+  const ecProf = await call(empA.accessToken, "/profile", "PATCH", {
+    emergencyContactName: "Rina Shah",
+    emergencyContactRelation: "Sister",
+    emergencyContactPhone: "9876501234",
+    phone: "9876543211",
+    gender: "Female",
+    birthDate: "1998-05-12",
+    address: "10 Park Rd",
+    city: "Surat",
+    state: "Gujarat",
+    pin: "395001",
+  })
+  assert.equal(ecProf.emergencyContact.name, "Rina Shah")
+  assert.equal(ecProf.emergencyContact.phone, "9876501234")
+  const dept2 = (await call(admin, "/departments", "POST", { name: "Product" }, 201))._id
+  const desig2 = (await call(admin, "/designations", "POST", { name: "Lead" }, 201))._id
+  await call(admin, "/employees/" + employee, "PATCH", {
+    department: dept2,
+    designation: desig2,
+    changeReason: "Annual transfer",
+  })
+  await call(admin, "/employees/" + employee + "/salary-revisions", "POST", {
+    newSalary: 42000,
+    effectiveDate: day,
+    reason: "Performance increment",
+  }, 201)
+  const hist = await call(empA.accessToken, "/profile/history")
+  for (const t of ["Joined", "Department Transfer", "Designation Change", "Salary Revision"])
+    assert.ok(hist.some((h) => h.type === t), "Missing history type: " + t)
+  await call(empB.accessToken, "/employees/" + employee + "/history", "GET", undefined, 404)
+  console.log("PASS employee profile emergency contact, transfer/promotion & salary revision history")
+
+  // 3. Employee Document Management & Expiry Alerts
+  const uploadDoc = async (tok, buf, mime, fname, fields) => {
+    const fd = new FormData()
+    for (const [k, v] of Object.entries(fields)) fd.append(k, v)
+    fd.append("file", new Blob([buf], { type: mime }), fname)
+    return fetch(base + "/documents", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + tok, "X-EMS": "1" },
+      body: fd,
+    })
+  }
+  const fakePdf = await uploadDoc(empA.accessToken, Buffer.from("not-a-pdf"), "application/pdf", "fake.pdf", {
+    title: "Fake ID",
+    category: "ID Proof",
+  })
+  assert.equal(fakePdf.status, 400)
+  const realPdfBytes = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")
+  const expSoon = shift(day, 10)
+  const up1Res = await uploadDoc(empA.accessToken, realPdfBytes, "application/pdf", "id.pdf", {
+    title: "Aadhaar Card",
+    category: "ID Proof",
+    expiryDate: expSoon,
+  })
+  assert.equal(up1Res.status, 201)
+  const doc1 = (await up1Res.json()).data
+  const realPng = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex")
+  const up2Res = await uploadDoc(empA.accessToken, realPng, "image/png", "addr.png", {
+    title: "Utility Bill",
+    category: "Address Proof",
+  })
+  assert.equal(up2Res.status, 201)
+  const doc2 = (await up2Res.json()).data
+  // Restricted access checks
+  await call(empB.accessToken, "/documents/" + doc1._id + "/file", "GET", undefined, 404)
+  await call(empB.accessToken, "/documents/" + doc1._id, "DELETE", undefined, 404)
+  // Admin verifies doc1, rejects doc2
+  await call(admin, "/documents/" + doc1._id, "PATCH", { status: "Verified" })
+  await call(empA.accessToken, "/documents/" + doc1._id, "DELETE", undefined, 403)
+  await call(admin, "/documents/" + doc2._id, "PATCH", { status: "Rejected" }, 400)
+  await call(admin, "/documents/" + doc2._id, "PATCH", { status: "Rejected", verificationNote: "Blurry scan" })
+  const dl = await call(empA.accessToken, "/documents/" + doc1._id + "/file")
+  assert.equal(Buffer.from(dl.contentBase64, "base64").toString("ascii").slice(0, 5), "%PDF-")
+  const empADash = await call(empA.accessToken, "/dashboard")
+  assert.ok(empADash.notifications.some((n) => n.message.includes("expiring soon")))
+  await call(empA.accessToken, "/documents/" + doc2._id, "DELETE")
+  console.log("PASS document magic-byte check, access control, verify/reject & expiry alerts")
+
+  // 4. Employee Onboarding
+  const empOnb = await call(empA.accessToken, "/onboarding")
+  assert.equal(empOnb.profile.percent, 100)
+  assert.equal(empOnb.documents.find((d) => d.category === "ID Proof").verified, true)
+  const empTask = empOnb.checklist.find((i) => i.owner === "Employee")
+  const admTask = empOnb.checklist.find((i) => i.owner === "Admin")
+  await call(empA.accessToken, "/onboarding/items/" + admTask._id, "PATCH", { completed: true }, 403)
+  await call(empA.accessToken, "/onboarding/items/" + empTask._id, "PATCH", { completed: true })
+  const custom = await call(admin, "/onboarding/" + employee + "/items", "POST", { title: "Issue ID badge", owner: "Admin" }, 201)
+  await call(admin, "/onboarding/items/" + custom._id, "PATCH", { completed: true })
+  await call(admin, "/onboarding/items/" + custom._id, "DELETE")
+  console.log("PASS employee onboarding progress, profile sync, doc check & checklist RBAC")
+
+  // 5. Leave Management Enhancements (Timeline, Cancel Request, Refund & Balance History)
+  const lvFuture = await call(empA.accessToken, "/leaves", "POST", {
+    type: "Casual Leave",
+    start: shift(day, 20),
+    end: shift(day, 21),
+    reason: "Family trip",
+  }, 201)
+  await call(admin, "/leaves/" + lvFuture._id, "PATCH", { status: "Approved" })
+  const balAfterApp = (await call(empA.accessToken, "/balances"))[0].casual
+  await call(empA.accessToken, "/leaves/" + lvFuture._id + "/cancel-request", "PATCH", { reason: "Trip postponed" })
+  await call(admin, "/leaves/" + lvFuture._id + "/cancel-decision", "PATCH", { status: "Rejected" }, 400)
+  await call(admin, "/leaves/" + lvFuture._id + "/cancel-decision", "PATCH", { status: "Approved", feedback: "Approved refund" })
+  assert.equal((await call(empA.accessToken, "/balances"))[0].casual, balAfterApp + 2)
+  assert.equal(await Attendance.countDocuments({ leave: lvFuture._id }), 0)
+  const lvDoc = await Leave.findById(lvFuture._id).lean()
+  assert.ok(lvDoc.timeline.map((e) => e.action).includes("Cancellation Approved"))
+  const balHist = await call(empA.accessToken, "/balance-history")
+  for (const src of ["manual", "approval", "cancellation"])
+    assert.ok(balHist.some((h) => h.source === src), "Missing balance history source: " + src)
+  console.log("PASS leave timeline, approved leave cancellation refund & balance history")
+
+  // 6. Payroll Enhancements (Draft -> Edit -> Finalize -> Pay with paymentRef, Draft hidden from employee)
+  const prevMonth = shift(day.slice(0, 7) + "-01", -15).slice(0, 7)
+  // Adjust employee B's joiningDate so prevMonth is valid for testing
+  await User.updateOne({ _id: b.user._id }, { joiningDate: prevMonth + "-01" })
+  const draftPay = await call(admin, "/salary", "POST", {
+    employee: b.user._id,
+    month: prevMonth,
+    allowances: 1000,
+    bonus: 500,
+    deductions: 200,
+    status: "Draft",
+    notes: "Draft review",
+  }, 201)
+  assert.equal(draftPay.status, "Draft")
+  assert.equal((await call(empB.accessToken, "/salary")).length, 0)
+  await call(empB.accessToken, "/salary/" + draftPay._id + "/slip", "GET", undefined, 404)
+  await call(admin, "/salary/" + draftPay._id, "PATCH", { status: "Paid" }, 409)
+  const editedDraft = await call(admin, "/salary/" + draftPay._id, "PATCH", { bonus: 2000 })
+  assert.equal(editedDraft.bonus, 2000)
+  const finalized = await call(admin, "/salary/" + draftPay._id, "PATCH", { status: "Pending" })
+  assert.equal(finalized.status, "Pending")
+  assert.equal((await call(empB.accessToken, "/salary")).length, 1)
+  await call(admin, "/salary/" + draftPay._id, "PATCH", { bonus: 9999 }, 409)
+  await call(admin, "/salary/" + draftPay._id, "DELETE", undefined, 409)
+  const paidRef = await call(admin, "/salary/" + draftPay._id, "PATCH", { paymentRef: "UTR20261226001" })
+  assert.equal(paidRef.paymentRef, "UTR20261226001")
+  assert.equal(paidRef.status, "Paid")
+  // Draft deletion test
+  const prevMonth2 = shift(prevMonth + "-01", -15).slice(0, 7)
+  await User.updateOne({ _id: b.user._id }, { joiningDate: prevMonth2 + "-01" })
+  const draftDel = await call(admin, "/salary", "POST", { employee: b.user._id, month: prevMonth2, status: "Draft" }, 201)
+  await call(admin, "/salary/" + draftDel._id, "DELETE")
+  console.log("PASS payroll Draft/Finalize/Delete workflow, employee draft hiding & paymentRef")
+
+  // 7. Audit Logs (Super Admin only, sanitized, multi-module)
+  await call(empA.accessToken, "/audit-logs", "GET", undefined, 403)
+  await call(admin, "/employees/" + b.user._id + "/promote", "PATCH", { permissions: "employees,salary" })
+  const regularAdmin = await call("", "/auth/admin/login", "POST", { email: b.user.email, password })
+  await call(regularAdmin.accessToken, "/audit-logs", "GET", undefined, 403)
+  const logs = await call(admin, "/audit-logs?limit=100")
+  assert.ok(logs.total > 10)
+  const mods = new Set(logs.items.map((l) => l.module))
+  for (const m of ["employees", "attendance", "leaves", "salary", "documents", "onboarding", "rbac", "settings"])
+    assert.ok(mods.has(m), "Missing audit log module: " + m)
+  const serialized = JSON.stringify(logs.items).toLowerCase()
+  assert.ok(!serialized.includes('"password"') && !serialized.includes('"session"') && !serialized.includes("contentbase64"))
+  console.log("PASS super-admin audit logs coverage and secret sanitization")
 } finally {
   server.close()
   if (/^ems_test_[a-f0-9]{8}$/.test(mongoose.connection.name))

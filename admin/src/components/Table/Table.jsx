@@ -64,6 +64,7 @@ const hiddenKeys = new Set([
   "verified",
   "createdAt",
   "updatedAt",
+  "emergencyContact",
 ])
 const formatDetail = (key, value) => {
   if (key === "basicSalary") return inr(value)

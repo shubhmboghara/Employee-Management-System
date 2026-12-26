@@ -1,4 +1,4 @@
-import { model, employee, text, money, choice } from "./fields.js"
+import { model, employee, ref, text, money } from "./fields.js"
 export const Salary = model(
   "Salary",
   {
@@ -12,8 +12,18 @@ export const Salary = model(
     deductions: money,
     gross: money,
     net: money,
-    status: choice("Pending", "Paid"),
+    status: {
+      type: String,
+      enum: ["Draft", "Pending", "Paid"],
+      default: "Pending",
+      required: true,
+    },
+    notes: { type: String, trim: true, maxLength: 500 },
+    paymentRef: { type: String, trim: true, maxLength: 120 },
+    finalizedAt: Date,
+    finalizedBy: { ...ref("User"), required: false },
     paidAt: Date,
+    paidBy: { ...ref("User"), required: false },
   },
   { employee: 1, month: 1 },
 )

@@ -46,7 +46,7 @@ export default function Sidebar({ links, open, close, logout }) {
           <div
             key={path}
             className={
-              ["/attendance", "/announcements", "/settings"].includes(path) ? "nav-group" : ""
+              ["/attendance", "/announcements", "/audit-logs", "/settings"].includes(path) ? "nav-group" : ""
             }
           >
             <NavLink to={path} onClick={close}>

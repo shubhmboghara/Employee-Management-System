@@ -17,6 +17,9 @@ import {
   FiBarChart2,
   FiSettings,
   FiShield,
+  FiFolder,
+  FiUserCheck,
+  FiActivity,
 } from "react-icons/fi"
 import Sidebar from "./components/Sidebar/Sidebar"
 import Navbar from "./components/Navbar/Navbar"
@@ -42,6 +45,9 @@ const Leaves = lazy(() => import("./pages/Leaves/Leaves"))
 const Attendance = lazy(() => import("./pages/Attendance/Attendance"))
 const Employees = lazy(() => import("./pages/Employees/Employees"))
 const Admins = lazy(() => import("./pages/Admins/Admins"))
+const Documents = lazy(() => import("./pages/Documents/Documents"))
+const Onboarding = lazy(() => import("./pages/Onboarding/Onboarding"))
+const AuditLogs = lazy(() => import("./pages/AuditLogs/AuditLogs"))
 export default function App() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -135,6 +141,8 @@ export default function App() {
   const routes = [
     ["/", "Dashboard", FiGrid, Dashboard],
     ["/employees", "Employees", FiUsers, Employees, "employees"],
+    ["/onboarding", "Onboarding", FiUserCheck, Onboarding, "employees"],
+    ["/documents", "Documents", FiFolder, Documents, "employees"],
     ...(user.isSuperAdmin ? [["/admins", "Admins", FiShield, Admins]] : []),
     ["/departments", "Departments", FiBriefcase, Directory, "directory"],
     ["/designations", "Designations", FiAward, Directory, "directory"],
@@ -145,6 +153,7 @@ export default function App() {
     ["/announcements", "Announcements", FiRadio, Notices, "notices"],
     ["/holidays", "Holidays", FiSun, Notices, "notices"],
     ["/reports", "Reports", FiBarChart2, Reports, "reports"],
+    ...(user.isSuperAdmin ? [["/audit-logs", "Audit Logs", FiActivity, AuditLogs]] : []),
     ["/settings", "Settings", FiSettings, Settings],
   ].filter((r) => can(user, r[4]))
   const links = routes
@@ -201,6 +210,9 @@ export default function App() {
           {![
             "/",
             "/employees",
+            "/onboarding",
+            "/documents",
+            "/audit-logs",
             "/departments",
             "/designations",
             "/salary",
