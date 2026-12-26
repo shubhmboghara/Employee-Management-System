@@ -77,7 +77,7 @@ function PieTooltip({ active, payload, total }) {
           {item.value} ({pct}%)
         </span>
       </div>
-      <div className="chart-tooltip-hint">Click to view team →</div>
+
     </div>
   )
 }

@@ -96,11 +96,15 @@ export default function Notices(props) {
 
   const autoDetectHolidays = async () => {
     const todayStr = today || new Date().toISOString().slice(0, 10)
-    const year = todayStr.slice(0, 4)
+    const year = Number(todayStr.slice(0, 4))
     const existingDates = new Set(
       (props[section] || []).map((h) => String(h.date || "").slice(0, 10))
     )
-    const missing = getPublicHolidays(year).filter(
+    const candidates = [
+      ...getPublicHolidays(year),
+      ...getPublicHolidays(year + 1),
+    ]
+    const missing = candidates.filter(
       (h) => h.date >= todayStr && !existingDates.has(h.date)
     )
     if (missing.length === 0) return
