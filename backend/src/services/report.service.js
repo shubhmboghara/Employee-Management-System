@@ -32,7 +32,8 @@ export const settingsService = async (body) => {
   const prevStart = settings.startTime
   const prevEnd = settings.endTime
   const prevOff = settings.weeklyOff
-  settings.set(pick(body, "startTime endTime weeklyOff"))
+  const prevPolicy = settings.leavePolicy
+  settings.set(pick(body, "startTime endTime weeklyOff leavePolicy"))
   check(
     /^([01]\d|2[0-3]):[0-5]\d$/.test(settings.startTime) &&
       /^([01]\d|2[0-3]):[0-5]\d$/.test(settings.endTime),
@@ -49,7 +50,8 @@ export const settingsService = async (body) => {
   )
   const saved = await settings.save()
   const changed =
-    saved.startTime !== prevStart || saved.endTime !== prevEnd || saved.weeklyOff !== prevOff
+    saved.startTime !== prevStart || saved.endTime !== prevEnd || saved.weeklyOff !== prevOff ||
+    saved.leavePolicy !== prevPolicy
   if (changed) {
     const users = await User.find({
       active: true,
@@ -72,7 +74,7 @@ export const settingsService = async (body) => {
           "–" +
           saved.endTime +
           " IST\nWeekly off: " +
-          offLabels,
+          offLabels + "\nLeave counting for new requests: " + saved.leavePolicy,
       })
     }
   }

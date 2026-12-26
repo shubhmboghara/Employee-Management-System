@@ -1,6 +1,9 @@
+import { useState } from "react"
+import { leaveEstimate } from "../../utils/leave"
 import { leaves, balances } from "../../api/leaveApi"
 import Table, { badge, formatDate } from "../../components/Table/Table"
-export const applyLeave = (edit, remaining, today) => {
+export const applyLeave = (props) => {
+  const { edit, balances: remaining, today, settings } = props
   const bal = remaining?.[0]
   return edit({
     title: "Apply for leave",
@@ -14,17 +17,53 @@ export const applyLeave = (edit, remaining, today) => {
       "reason:textarea",
     ],
     minDate: today,
-    validate: (data) => {
-      if (today && data.start < today) return "Start date cannot be in the past"
-      return data.end < data.start ? "End date must be on or after start date" : ""
+    renderFooter: (data) => {
+      const { days, excluded, available, error } = leaveEstimate(data, props)
+      return (
+        <div className="note-box space-y-1" aria-live="polite">
+          <strong>{settings.leavePolicy || "Calendar days"}</strong>
+          {error ? <p>{error}</p> : !days ? <p>Select dates to preview your request.</p> : (
+            <>
+              <p>{days} requested · {excluded} excluded</p>
+              {available != null && (
+                <p>{available < days
+                  ? "Insufficient balance for approval. Consider unpaid leave."
+                  : (available - days) + " days remaining after approval"}</p>
+              )}
+              {data.type === "Unpaid Leave" && <p>No leave balance deduction</p>}
+            </>
+          )}
+        </div>
+      )
     },
+    validate: (data) => leaveEstimate(data, props).error,
     action: "Submit request",
-    submit: leaves.create,
+    submit: (data) => leaves.create({ ...data, expectedDays: leaveEstimate(data, props).days }),
   })
 }
-export default function Leaves({ admin, edit, leaves: rows, balances: remaining, today }) {
+export default function Leaves(props) {
+  const { admin, edit, leaves: rows, balances: remaining } = props
+  const [filter, setFilter] = useState("All")
+  const visible = filter === "All" ? rows : rows.filter((row) => row.status === filter)
   function decide(row, status) {
+    const balance = remaining.find((item) => item.employee?._id === row.employee?._id)
+    const available = balance?.[row.type.split(" ")[0].toLowerCase()]
+    const others = admin ? rows.filter((item) =>
+      item.employee?._id !== row.employee?._id && item.status === "Approved" &&
+      item.start <= row.end && item.end >= row.start) : []
     edit({
+      note: (
+        <div className="space-y-2">
+          <strong>{row.type} · {row.days} days</strong>
+          <p>{formatDate(row.start)} – {formatDate(row.end)} · {row.leavePolicy || "Calendar days"}</p>
+          <p className="break-words">{row.reason}</p>
+          {status === "Approved" && available != null && (
+            <p>{available < row.days ? "Insufficient balance for approval" :
+              "Balance after approval: " + (available - row.days) + " days"}</p>
+          )}
+          {others.length > 0 && <p>Other approved requests in this period: {others.length}</p>}
+        </div>
+      ),
       title: status + " · " + (row.employee?.name || "Employee"),
       fields: status === "Rejected" ? ["feedback:textarea:Reason"] : [],
       action: status === "Rejected" ? "Reject" : status === "Approved" ? "Approve" : "Confirm",
@@ -39,15 +78,29 @@ export default function Leaves({ admin, edit, leaves: rows, balances: remaining,
           <button
             type="button"
             className="primary"
-            onClick={() => applyLeave(edit, remaining, today)}
+            onClick={() => applyLeave(props)}
           >
             + Apply leave
           </button>
         )}
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {["All", "Pending", "Approved", "Rejected", "Cancelled"].map((status) => (
+          <button
+            key={status}
+            type="button"
+            aria-pressed={filter === status}
+            className={filter === status ? "primary" : "btn-outline"}
+            onClick={() => setFilter(status)}
+          >
+            {status} · {status === "All" ? rows.length : rows.filter((r) => r.status === status).length}
+          </button>
+        ))}
+      </div>
       <Table
-        rows={rows}
-        emptyText="No leave requests yet"
+        key={filter}
+        rows={visible}
+        emptyText={filter === "All" ? "No leave requests yet" : "No matching requests"}
         stickyActions={admin}
         columns={{
           ...(admin ? { employee: null } : {}),

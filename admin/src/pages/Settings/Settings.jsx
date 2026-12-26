@@ -23,6 +23,14 @@ function OfficeHours({ settings, run }) {
       }}
       submit={(data) => run(() => updateSettings({ ...data, weeklyOff: days.join(",") }))}
     >
+      <label className="col-span-full">
+        Count leave using
+        <select name="leavePolicy" defaultValue={settings.leavePolicy || "Calendar days"}>
+          <option>Calendar days</option>
+          <option>Working days</option>
+        </select>
+        <p className="mt-2">Working days exclude holidays and weekly days off. Changes apply to new requests only.</p>
+      </label>
       <div className="col-span-full">
         <p className="mb-2">Weekly days off</p>
         <div className="flex flex-wrap gap-2">
@@ -68,7 +76,7 @@ export default function Settings({ user, settings, run }) {
           <h2>Office hours · IST</h2>
           <p className="mb-5">Choose working hours and weekly off days.</p>
           <OfficeHours
-            key={[settings?.startTime, settings?.endTime, settings?.weeklyOff].join("|")}
+            key={[settings?.startTime, settings?.endTime, settings?.weeklyOff, settings?.leavePolicy].join("|")}
             settings={settings}
             run={run}
           />

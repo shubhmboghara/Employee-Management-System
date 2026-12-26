@@ -383,7 +383,7 @@ export default function Dashboard(props) {
             <button
               type="button"
               className="primary"
-              onClick={() => applyLeave(edit, balances, today)}
+              onClick={() => applyLeave(props)}
             >
               Apply leave
             </button>

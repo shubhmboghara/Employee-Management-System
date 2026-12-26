@@ -773,7 +773,7 @@ export default function Dashboard(props) {
       ) : (
         <>
           <div className="tools">
-            <button className="primary" onClick={() => applyLeave(edit, balances, today)}>
+            <button className="primary" onClick={() => applyLeave(props)}>
               Apply leave
             </button>
             <Link to="/attendance">View attendance</Link>

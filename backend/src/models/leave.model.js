@@ -1,5 +1,6 @@
 import { model, employee, text, date, choice, leaveTypes } from "./fields.js"
 export const Leave = model("Leave", {
+  leavePolicy: choice("Calendar days", "Working days"),
   employee,
   type: choice(...leaveTypes),
   start: date,

@@ -115,7 +115,9 @@ export const correctService = async ({ employee, date, status, reason, startTime
   })
   return saved
 }
-const checkNotAllClosed = async (start, end, days, status = 400) => {
+const leaveDates = async (start, end, policy, status = 400) => {
+  const days = (Date.parse(end) - Date.parse(start)) / 86400000 + 1
+  check(days <= 366, "Maximum 366 days per request")
   const dates = Array.from({ length: days }, (_, i) => shift(start, i))
   const settings = await office()
   const holidays = await Holiday.find({ date: { $gte: start, $lte: end } }).select("date").lean()
@@ -123,12 +125,14 @@ const checkNotAllClosed = async (start, end, days, status = 400) => {
   if (days === 1 && holidaySet.has(start))
     check(false, "Selected date is a company holiday", status)
   const offDays = new Set((settings.weeklyOff || "").split(",").filter(Boolean))
-  const hasWorking = dates.some(
+  const working = dates.filter(
     (d) => !holidaySet.has(d) && !offDays.has(String(new Date(d + "T00:00:00Z").getUTCDay())),
   )
-  check(hasWorking, "Selected dates fall on holidays or weekly offs", status)
+  check(working.length, "Selected dates fall on holidays or weekly offs", status)
+  const leavePolicy = policy ?? settings.leavePolicy
+  return { leavePolicy, dates: leavePolicy === "Working days" ? working : dates }
 }
-export const applyService = async ({ type, start, end, reason }, user) => {
+export const applyService = async ({ type, start, end, reason, expectedDays }, user) => {
   let adminEmails = []
   const leave = await transaction(async () => {
     onDuty(user)
@@ -136,9 +140,10 @@ export const applyService = async ({ type, start, end, reason }, user) => {
       validDate(start) && validDate(end) && start >= today() && end >= start,
       "Check leave dates",
     )
-    const days = (Date.parse(end) - Date.parse(start)) / 86400000 + 1
-    check(days <= 366, "Maximum 366 days per request")
-    await checkNotAllClosed(start, end, days, 400)
+    const { leavePolicy, dates } = await leaveDates(start, end)
+    const days = dates.length
+    check(expectedDays === undefined || Number(expectedDays) === days,
+      "Office calendar changed. Refresh and review the leave dates.", 409)
     found(await LeaveBalance.findOneAndUpdate({ employee: user.id }, { $inc: { revision: 1 } }))
     check(
       !(await Leave.exists({
@@ -150,7 +155,7 @@ export const applyService = async ({ type, start, end, reason }, user) => {
       "Overlapping request",
       409,
     )
-    const created = await Leave.create({ employee: user.id, type, start, end, reason, days })
+    const created = await Leave.create({ employee: user.id, type, start, end, reason, days, leavePolicy })
     const admins = await User.find({
       role: "Admin",
       active: true,
@@ -219,7 +224,8 @@ export const decideService = async ({ status, feedback }, user, id) => {
     check(updated, "Pending leave unavailable", 409)
     const { employee, type, start, end, days } = updated
     if (status === "Approved") {
-      await checkNotAllClosed(start, end, days, 409)
+      const { dates } = await leaveDates(start, end, updated.leavePolicy, 409)
+      check(dates.length === days, "Calendar changed. Ask the employee to resubmit this request.", 409)
       const emp = await employeeRecordById(employee)
       targetEmail = emp.email
       targetName = emp.name
@@ -232,9 +238,9 @@ export const decideService = async ({ status, feedback }, user, id) => {
         check(balance, "Insufficient balance", 409)
       }
       await Attendance.insertMany(
-        Array.from({ length: days }, (_, i) => ({
+        dates.map((date) => ({
           employee,
-          date: shift(start, i),
+          date,
           leave: id,
           status: "On Leave",
         })),

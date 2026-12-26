@@ -53,3 +53,17 @@ for (const type of ["employees", "departments", "attendance", "salary", "tasks",
   assert.equal(rows("", "", "unmatched").length, 0)
 }
 console.log("PASS working hours, calendar and all six report filters")
+
+import { leaveEstimate } from "./src/utils/leave.js"
+const calendar = {
+  today: "2026-01-01", settings: { weeklyOff: "0", leavePolicy: "Working days" },
+  holidays: [{ date: "2026-01-05" }], balances: [{ casual: 5 }], leaves: [],
+}
+const dates = { start: "2026-01-03", end: "2026-01-06", type: "Casual Leave" }
+assert.deepEqual(leaveEstimate(dates, calendar), { days: 2, excluded: 2, available: 5 })
+assert.ok(leaveEstimate({ ...dates, start: "2026-01-04", end: "2026-01-05" }, calendar).error)
+calendar.settings.leavePolicy = "Calendar days"
+assert.equal(leaveEstimate(dates, calendar).days, 4)
+calendar.leaves.push({ ...dates, status: "Pending" })
+assert.ok(leaveEstimate(dates, calendar).error)
+console.log("PASS leave estimation, office closures and overlap warnings")

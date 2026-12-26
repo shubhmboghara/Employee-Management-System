@@ -50,7 +50,7 @@ Paths below start at /api. The id parameter is a MongoDB ObjectId. Both means si
 | GET /attendance, /leaves, /balances, /salary, /tasks | Both | Persisted records with employee summary, scoped by role/permission (`reports` also grants read on non-balance records) |
 | POST /attendance/check-in or /attendance/check-out | Employee | Empty object, server timestamp (checkout works across midnight up to 24h) |
 | POST /attendance | Admin (`attendance`) | Upsert correction with employee, date, reason, status and startTime/endTime for a worked day |
-| POST /leaves | Employee | type, start, end, reason |
+| POST /leaves | Employee | type, start, end, reason, optional expectedDays (409 on mismatch). The server calculates days using the office policy. |
 | PATCH /leaves/:id | Both | Employee sets Cancelled. Admin (`leaves`) sets Approved or Rejected using status. Rejected requires feedback |
 | PATCH /balances/:id | Admin (`leaves`) | Employee id in path. casual, sick, paid remaining days (`0..365`) |
 | POST /salary | Admin (`salary`) | employee, month, allowances, bonus, deductions (validated finite integers `0..1e9`) |
@@ -65,7 +65,7 @@ Paths below start at /api. The id parameter is a MongoDB ObjectId. Both means si
 | PATCH /notifications/read-all | Both | Marks all own unread notifications as read |
 | PATCH /notifications/:id | Both | Mark own notification read |
 | GET /reports | Admin (`reports`) | Report source data (queried directly without full dashboard load). UI applies date, employee, department and text filters |
-| PATCH /settings | Admin (`settings`) | startTime, endTime, weeklyOff (1–6 unique digits `0–6`, e.g., `"0,6"`) |
+| PATCH /settings | Admin (`settings`) | startTime, endTime, optional leavePolicy (`Calendar days` or `Working days`), weeklyOff (1–6 unique digits `0–6`, e.g., `"0,6"`) |
 
 Dates use YYYY-MM-DD. Months use YYYY-MM. Office times use HH:mm in IST. See the model definitions for allowed status values.
 

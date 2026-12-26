@@ -215,6 +215,25 @@ try {
   assert.equal((await Leave.findById(conflict._id)).status, "Pending")
   assert.equal((await LeaveBalance.findOne({ employee })).paid, 13)
   console.log("PASS leave overlap, approval, rollback and synchronization")
+  const working = { ...schedule, leavePolicy: "Working days" }
+  await call(admin, "/settings", "PATCH", { ...schedule, leavePolicy: "Unknown" }, 400)
+  await call(admin, "/settings", "PATCH", working)
+  const span = { ...request, type: "Casual Leave", start: shift(day, 14), end: shift(day, 17) }
+  const policyHoliday = await call(admin, "/holidays", "POST", { date: shift(day, 16), title: "Closed" }, 201)
+  await call(token, "/leaves", "POST", { ...span, expectedDays: 4 }, 409)
+  const before = (await LeaveBalance.findOne({ employee })).casual
+  const mixed = await call(token, "/leaves", "POST", { ...span, expectedDays: 2 }, 201)
+  assert.equal(mixed.days, 2)
+  await call(admin, "/settings", "PATCH", { ...schedule, leavePolicy: "Calendar days" })
+  await call(admin, "/holidays/" + policyHoliday._id, "DELETE")
+  await call(admin, "/leaves/" + mixed._id, "PATCH", { status: "Approved" }, 409)
+  assert.equal((await LeaveBalance.findOne({ employee })).casual, before)
+  await call(admin, "/holidays", "POST", { date: shift(day, 16), title: "Closed" }, 201)
+  await call(admin, "/leaves/" + mixed._id, "PATCH", { status: "Approved" })
+  assert.equal((await LeaveBalance.findOne({ employee })).casual, before - 2)
+  const records = await Attendance.find({ leave: mixed._id }).sort("date")
+  assert.deepEqual(records.map((record) => record.date), [span.start, span.end])
+  console.log("PASS leave policy, weekly offs, holiday changes, balance and attendance")
   await call(admin, "/leaves/" + conflict._id, "PATCH", { status: "Rejected" }, 400)
   await call(admin, "/leaves/" + conflict._id, "PATCH", {
     status: "Rejected",
