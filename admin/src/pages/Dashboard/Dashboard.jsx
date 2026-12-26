@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 import {
   BarChart,
@@ -23,10 +23,57 @@ import { Punch } from "../Attendance/Attendance"
 import { downloadSlip } from "../../api/salaryApi"
 import { can } from "../../utils/rbac"
 const colors = ["#7164ed", "#45bba9", "#ffaf70", "#89afff", "#d395d8", "#929bb0"]
-function ChartTooltip({ active, payload, weekly }) {
-  if (!active || !payload?.length) return null
-  const row = payload[0]?.payload
-  if (!row) return null
+// Keep the popover mounted while the pointer crosses the gap from the chart.
+function useChartDetails(onSelect) {
+  const container = useRef(null)
+  const [tip, setTip] = useState(null)
+  const close = () => setTip(null)
+  function show(item, event) {
+    if (!item || !container.current || !Number.isFinite(event?.clientY)) return
+    const rect = container.current.getBoundingClientRect()
+    const above = event.clientY > window.innerHeight / 2
+    const x = Math.min(Math.max(event.clientX, 120), window.innerWidth - 120)
+    setTip((prev) => prev?.item.name === item.name ? prev : {
+      item,
+      style: {
+        left: x - rect.left,
+        ...(above ? { bottom: rect.bottom - event.clientY + 1 } : { top: event.clientY - rect.top + 1 }),
+      },
+    })
+  }
+  function render(content) {
+    if (!tip) return null
+    return (
+      <button
+        type="button"
+        className="chart-tooltip absolute z-40 -translate-x-1/2 text-left"
+        style={tip.style}
+        disabled={!onSelect}
+        onClick={() => {
+          close()
+          onSelect?.(tip.item)
+        }}
+      >
+        {content(tip.item)}
+        {onSelect && <span className="chart-tooltip-hint block">Click for details →</span>}
+      </button>
+    )
+  }
+  return {
+    show, render,
+    containerProps: {
+      ref: container,
+      onMouseLeave: close,
+      onKeyDown: (event) => { if (event.key === "Escape") close() },
+    },
+    select: (item) => {
+      close()
+      onSelect?.(item)
+    },
+  }
+}
+
+function ChartTooltip({ row, weekly }) {
   const items = weekly
     ? ["Present", "Leave", "Absent", "Pending"]
         .filter((key) => key !== "Pending" || row[key] > 0)
@@ -45,30 +92,26 @@ function ChartTooltip({ active, payload, weekly }) {
         },
       ]
   return (
-    <div className="chart-tooltip">
-      <div className="chart-tooltip-title">{weekly ? row.fullDate || row.name : row.fullMonth || row.name}</div>
+    <>
+      <span className="chart-tooltip-title block">{weekly ? row.fullDate || row.name : row.fullMonth || row.name}</span>
       {items.map((item) => (
-        <div className="chart-tooltip-row" key={item.key}>
+        <span className="chart-tooltip-row" key={item.key}>
           <span className="chart-tooltip-label">
             <span className="chart-tooltip-dot" style={{ background: item.color }} />
             {item.label}
           </span>
           <span className="chart-tooltip-val">{item.value}</span>
-        </div>
+        </span>
       ))}
-      <div className="chart-tooltip-hint">Click for details →</div>
-    </div>
+    </>
   )
 }
-function PieTooltip({ active, payload, total, interactive }) {
-  if (!active || !payload?.length) return null
-  const item = payload[0]?.payload
-  if (!item) return null
+function PieTooltip({ item, total }) {
   const pct = total ? Math.round((item.value / total) * 100) : 0
   return (
-    <div className="chart-tooltip">
-      <div className="chart-tooltip-title">{item.name}</div>
-      <div className="chart-tooltip-row">
+    <>
+      <span className="chart-tooltip-title block">{item.name}</span>
+      <span className="chart-tooltip-row">
         <span className="chart-tooltip-label">
           <span className="chart-tooltip-dot" style={{ background: item.fill || colors[0] }} />
           Employees
@@ -76,9 +119,8 @@ function PieTooltip({ active, payload, total, interactive }) {
         <span className="chart-tooltip-val">
           {item.value} ({pct}%)
         </span>
-      </div>
-      {interactive && <div className="chart-tooltip-hint">Click for details →</div>}
-    </div>
+      </span>
+    </>
   )
 }
 function Clock() {
@@ -187,6 +229,7 @@ function Breakdown({ title, data, onSelect }) {
 }
 function Ring({ data, title, onSelect }) {
   const total = data.reduce((a, b) => a + b.value, 0)
+  const details = useChartDetails(onSelect)
   const chartData = data.map((r, i) => ({ ...r, fill: colors[i % 6] }))
   return (
     <section className="panel chart-panel">
@@ -197,7 +240,7 @@ function Ring({ data, title, onSelect }) {
         </div>
       </div>
       <div className="distribution">
-        <div className="relative" style={{ width: 176, height: 180 }}>
+        <div className="relative" {...details.containerProps} style={{ width: 176, height: 180 }}>
           <PieChart width={176} height={180}>
             <Pie
               data={chartData}
@@ -210,14 +253,11 @@ function Ring({ data, title, onSelect }) {
               stroke="none"
               isAnimationActive={false}
               style={{ cursor: onSelect ? "pointer" : "default" }}
-              onClick={(entry) => onSelect?.(entry?.payload || entry)}
-            />
-            <Tooltip
-              content={<PieTooltip total={total} interactive={Boolean(onSelect)} />}
-              allowEscapeViewBox={{ x: false, y: false }}
-              wrapperStyle={{ zIndex: 40, pointerEvents: "none", outline: "none" }}
+              onMouseEnter={(_, index, event) => details.show(chartData[index], event)}
+              onClick={(_, index) => details.select(chartData[index])}
             />
           </PieChart>
+          {details.render((item) => <PieTooltip item={item} total={total} />)}
           <strong>
             <span>
               {total}
@@ -254,13 +294,14 @@ function Ring({ data, title, onSelect }) {
 function Trends({ weekly, monthly, onSelect }) {
   const Chart = weekly ? BarChart : AreaChart
   const data = weekly || monthly
-  const handleChartClick = (state) => {
-    if (!onSelect || !state) return
+  const details = useChartDetails(onSelect)
+  const chartItem = (state) => {
+    if (!state) return
     const idx = Number(state.activeTooltipIndex ?? state.activeIndex)
     const item =
       (Number.isInteger(idx) && idx >= 0 && idx < data.length ? data[idx] : null) ||
       data.find((d) => d.name === state.activeLabel)
-    if (item) onSelect(item)
+    return item
   }
   return (
     <section className="panel chart-panel">
@@ -289,12 +330,16 @@ function Trends({ weekly, monthly, onSelect }) {
           {inr(monthly[5].Payroll)} <span>This month</span>
         </Link>
       )}
-      <div className={weekly ? "h-52 mt-5" : "h-44 mt-3"}>
+      <div {...details.containerProps} className={weekly ? "relative h-52 mt-5" : "relative h-44 mt-3"}>
         <ResponsiveContainer width="100%" height="100%">
           <Chart
             data={data}
             margin={{ left: 0, right: 12, top: 10, bottom: 0 }}
-            onClick={handleChartClick}
+            onMouseMove={(state, event) => details.show(chartItem(state), event)}
+            onClick={(state) => {
+              const item = chartItem(state)
+              if (item) details.select(item)
+            }}
             style={{ cursor: onSelect ? "pointer" : "default" }}
           >
             <defs>
@@ -314,10 +359,7 @@ function Trends({ weekly, monthly, onSelect }) {
               tickFormatter={(n) => (n >= 1000 ? Math.round(n / 1000) + "k" : n)}
             />
             <Tooltip
-              content={<ChartTooltip weekly={Boolean(weekly)} />}
-              allowEscapeViewBox={{ x: false, y: false }}
-              offset={14}
-              wrapperStyle={{ zIndex: 40, pointerEvents: "none", outline: "none" }}
+              content={() => null}
               cursor={
                 weekly
                   ? { fill: "rgba(113, 100, 237, 0.08)", radius: 6 }
@@ -350,6 +392,7 @@ function Trends({ weekly, monthly, onSelect }) {
             )}
           </Chart>
         </ResponsiveContainer>
+        {details.render((row) => <ChartTooltip row={row} weekly={weekly} />)}
       </div>
       {onSelect && (
         <div className="chart-chips">

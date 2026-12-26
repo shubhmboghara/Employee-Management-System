@@ -35,3 +35,7 @@ Use fictional accounts on an isolated development replica set. Keep SMTP disable
 2. Sign in successfully. Verify one login POST and a dashboard request without a second document request or another token refresh. Only the workspace may show skeletons after sign-in.
 3. Reload a protected page. Check for a small session indicator, then a placeholder for the requested page. Check profile, settings, announcements, holidays and salary preview on mobile and desktop. No sign-in placeholder should appear.
 4. Enable reduced motion. Check that the progress indicators remain visible without sweeping or pulsing. Refocus the window and verify that a background refresh keeps current content visible.
+
+### Dashboard chart interactions
+
+In the Admin Console, hover a team segment, move the pointer slowly onto **Click for details →**, pause, then click the button. Verify the original team stays selected and its member dialog opens. Repeat near a segment boundary, on a weekly attendance bar and on a payroll month. Verify that clicking the chart directly still opens the same details, and that leaving the chart and popover dismisses the popover.
