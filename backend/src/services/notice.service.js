@@ -1,13 +1,10 @@
 import { Announcement, Notification, User, Holiday } from "../models/index.js"
 import { transaction } from "../config/db.js"
-import { found, pick } from "../utils/check.js"
+import { today, shift, validDate } from "../utils/date.js"
+import { found, pick, check } from "../utils/check.js"
 import { sendBulkEmail } from "./mail.service.js"
 const annMsg = (title) => ("Announcement • " + title).slice(0, 500)
-const isTomorrow = (dateStr) => {
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
-  return String(dateStr || "").slice(0, 10) === d.toISOString().slice(0, 10)
-}
+const isTomorrow = (date) => date === shift(today(), 1)
 const activeUsers = () =>
   User.find({
     active: true,
@@ -23,6 +20,8 @@ export const noticeService = (Model) => ({
       prevDate = ""
     const result = await transaction(async () => {
       const fields = pick(body, Model === Holiday ? "title date" : "title message")
+      if (Model === Holiday && fields.date !== undefined)
+        check(validDate(fields.date) && fields.date >= today(), "Use today or a future holiday date")
       if (id) {
         if (Model === Holiday) {
           const prev = found(await Model.findById(id).lean())

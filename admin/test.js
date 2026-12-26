@@ -29,6 +29,9 @@ const data = {
   leaves: [{ employee, start: "2024-12-31", end: "2025-01-01" }],
 }
 assert.equal(hours(row), "Missing checkout")
+const overnight = { date: "2025-01-02", checkIn: "2025-01-02T22:30:00+05:30" }
+assert.equal(hours(overnight, new Date("2025-01-03T02:30:00+05:30")), "4.00")
+assert.equal(hours(overnight, new Date("2025-01-03T22:30:00+05:30")), "Missing checkout")
 assert.equal(hours({ ...row, checkOut: "2025-01-02T17:30:00+05:30" }), "8.50")
 assert.equal(officeClosure("2025-01-03", data.settings, data.holidays), "Holiday")
 assert.equal(officeClosure("2025-01-04", data.settings, data.holidays), "Weekly Off")

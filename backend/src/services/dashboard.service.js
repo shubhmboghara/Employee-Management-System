@@ -23,9 +23,12 @@ export const collections = {
   balances: LeaveBalance,
   attendance: Attendance,
 }
-const employeeSummary = () =>
+const employeeSummary = (includePay) =>
   User.find({ role: "Employee" })
-    .select("name employeeId department designation active image joiningDate")
+    .select(
+      "name employeeId department designation active image joiningDate" +
+        (includePay ? " basicSalary" : ""),
+    )
     .populate("department designation")
     .sort({ createdAt: -1 })
     .lean()
@@ -56,7 +59,7 @@ export const getDashboardService = async (body, user) => {
     data.employees = fullEmployees
       ? await getAllEmployeesService()
       : needEmployees
-        ? await employeeSummary()
+        ? await employeeSummary(can("salary"))
         : []
     data.departments = needDirectory ? await Department.find().sort("name") : []
     data.designations = needDirectory ? await Designation.find().sort("name") : []

@@ -51,12 +51,17 @@ export default function App() {
     [modal, setModal] = useState(null)
   const loadSeq = useRef(0)
   const modalSeq = useRef(0)
+  const lastAccess = useRef(null)
   const notify = (text) => setToast((prev) => ({ id: prev.id + 1, text: String(text || "") }))
   const edit = (next) => setModal(next ? { ...next, _key: ++modalSeq.current } : null)
   async function load() {
     const seq = ++loadSeq.current
     const payload = await getDashboard()
     if (seq !== loadSeq.current) return
+    // An open dialog can still contain records from the previous permissions.
+    const access = JSON.stringify([payload.user.isSuperAdmin, payload.user.permissions])
+    if (lastAccess.current !== null && lastAccess.current !== access) setModal(null)
+    lastAccess.current = access
     dispatch(loaded(payload))
     set("ready")
   }
@@ -70,16 +75,21 @@ export default function App() {
     const timer = setInterval(() => {
       if (!document.hidden) load().catch(() => notify("Refresh failed"))
     }, 60000)
+    let refreshTimer
     const onVisible = () => {
-      if (!document.hidden) load().catch(() => {})
+      clearTimeout(refreshTimer)
+      if (!document.hidden) refreshTimer = setTimeout(() => load().catch(() => {}), 100)
     }
     const onResize = () => {
       if (innerWidth >= 1024) show(false)
     }
+    window.addEventListener("focus", onVisible)
     document.addEventListener("visibilitychange", onVisible)
     window.addEventListener("resize", onResize)
     return () => {
       clearInterval(timer)
+      clearTimeout(refreshTimer)
+      window.removeEventListener("focus", onVisible)
       document.removeEventListener("visibilitychange", onVisible)
       window.removeEventListener("resize", onResize)
     }

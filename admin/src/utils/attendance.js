@@ -6,10 +6,9 @@ export const time = (value) =>
         timeZone: "Asia/Kolkata",
       })
     : "—"
-export function hours(row) {
+export function hours(row, now = new Date()) {
   if (!row?.checkIn) return "0.00"
-  const now = new Date()
-  if (!row.checkOut && row.date !== now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }))
+  if (!row.checkOut && now - new Date(row.checkIn) >= 86400000)
     return "Missing checkout"
   return Math.max(0, (new Date(row.checkOut || now) - new Date(row.checkIn)) / 3600000).toFixed(2)
 }

@@ -31,6 +31,13 @@ export const checkInService = (body, user) =>
         !(await Holiday.exists({ date })),
       "Office closed",
     )
+    const openShift = await Attendance.exists({
+      employee: user.id,
+      date: { $ne: date },
+      checkIn: { $gt: new Date(checkIn.getTime() - 86400000) },
+      checkOut: null,
+    })
+    check(!openShift, "Check out of the previous shift first", 409)
     const existing = await Attendance.findOne({ employee: user.id, date })
     check(!existing?.leave && existing?.status !== "On Leave", "You are on approved leave today", 409)
     check(
@@ -51,7 +58,7 @@ export const checkOutService = async (body, user) => {
   check(user.role === "Employee" || user.employeeId, "Employee access required", 403)
   const entry = await Attendance.findOne({
     employee: user.id,
-    checkIn: { $gte: new Date(Date.now() - 86400000) },
+    checkIn: { $gt: new Date(Date.now() - 86400000) },
     checkOut: null,
   }).sort({ checkIn: -1 })
   check(entry, "No open check-in", 409)

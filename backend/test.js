@@ -152,7 +152,10 @@ try {
   assert.equal(profile.role, "Employee")
   assert.equal(profile.isSuperAdmin, false)
   await call(admin, "/designations/" + designation, "DELETE", undefined, 409)
+  const pastHoliday = { date: shift(day, -1), title: "Past date" }
+  await call(admin, "/holidays", "POST", pastHoliday, 400)
   const holiday = await call(admin, "/holidays", "POST", { date: day, title: "Company day" }, 201)
+  await call(admin, "/holidays/" + holiday._id, "PATCH", pastHoliday, 400)
   await call(token, "/attendance/check-in", "POST", {}, 400)
   await call(admin, "/holidays/" + holiday._id, "PATCH", {
     title: "Rescheduled",
@@ -162,6 +165,13 @@ try {
   await call(admin, "/holidays/" + holiday._id, "DELETE")
   console.log("PASS settings, directories and holiday closure")
   await call(token, "/attendance/check-out", "POST", {}, 409)
+  const overnight = await Attendance.create({
+    employee, date: shift(day, -1), status: "Present",
+    checkIn: new Date(shift(day, -1) + "T23:59:59+05:30"),
+  })
+  await call(token, "/attendance/check-in", "POST", {}, 409)
+  const closed = await call(token, "/attendance/check-out", "POST", {})
+  assert.equal(closed._id, overnight.id)
   await call(token, "/attendance/check-in", "POST", {}, 201)
   await call(token, "/attendance/check-in", "POST", {}, 409)
   const instantOut = await call(token, "/attendance/check-out", "POST", {})
@@ -360,6 +370,19 @@ try {
   await call(newAdmin.accessToken, "/departments", "POST", { name: "Blocked" }, 403)
   await call(newAdmin.accessToken, "/announcements", "POST", { title: "No", message: "No" }, 403)
   await call(newAdmin.accessToken, "/tasks", "GET", undefined, 403)
+  // Payroll preview needs the basic salary, without exposing unrelated profile details.
+  await call(admin, "/admins/" + employee + "/permissions", "PATCH", { permissions: "salary" })
+  const payroll = await call(newAdmin.accessToken, "/dashboard")
+  const payee = payroll.employees.find((e) => e._id === b.user._id)
+  assert.equal(payee.basicSalary, 30000)
+  assert.equal(payee.phone, undefined)
+  assert.equal(payee.email, undefined)
+  await call(newAdmin.accessToken, "/employees", "GET", undefined, 403)
+  await call(admin, "/admins/" + employee + "/permissions", "PATCH", { permissions: "tasks" })
+  const restricted = await call(newAdmin.accessToken, "/dashboard")
+  assert.equal(restricted.employees[0].basicSalary, undefined)
+  assert.equal(restricted.salary.length, 0)
+  console.log("PASS salary-only preview and permission removal")
   // Super admin updates permissions — takes effect immediately
   const updatedAdmin = await call(admin, "/admins/" + employee + "/permissions", "PATCH", {
     permissions: "employees,settings",

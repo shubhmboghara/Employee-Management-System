@@ -18,3 +18,13 @@ In both `frontend` and `admin`, run `npm test` and `npm run build`. To repeat UI
 Run `npm test` in `frontend` to check missing checkouts, completed hours, inferred calendar days and all six report filters. Run `npm test` in `admin` to also verify the `can(user, permission)` RBAC helper and default admin permission set. The backend suite also covers holiday creation and edits, closure enforcement, attendance corrections, office settings, directory edits, cancellation and rejection, balance changes, historical salary snapshots, task edits and password recovery.
 
 In Reports, select a custom attendance range and switch to Salary. Verify that Salary uses its own range, then return to Attendance and confirm that the previous selection remains. Download each CSV and preview a printed report. On an office holiday, verify that a worker without an open shift sees a disabled attendance action. An unfinished shift from an earlier day should read “Missing checkout” until an admin records the correct times.
+
+## Cross-portal regression checklist
+
+Use fictional accounts on an isolated development replica set. Keep SMTP disabled for these tests. Sign in to the two portals in one browser. A visible page polls every minute. Returning to a tab or focusing its window also refreshes the dashboard.
+
+1. Request a working day of leave in the employee portal. Refocus the admin portal, approve it, and refocus the employee portal. Check the decision, notification, remaining balance and calendar. A second decision must not deduct again.
+2. Assign a task, change its assignee, and check that the task and notification move together. Complete it from the new employee account, check the admin list and Kanban, then delete it and verify cleanup.
+3. Promote a test employee with Salary as the only module. Select a different employee in Generate salary. With ₹25,000 basic pay and ₹1,500 deductions, verify ₹23,500 net. While the dialog stays open, revoke Salary from a separate Super Admin session. Refocus the restricted window. The dialog must close, the link must disappear and the old session must no longer return payroll data.
+4. Check a shift starting at 22:30 IST after midnight. At 02:30 the elapsed time should be 4.00 hours. A second check-in must fail until checkout. After 24 hours, an unfinished shift should require correction.
+5. Reject yesterday on holiday creation and date edits. Check the tomorrow calculation against the Asia/Kolkata date near midnight.
