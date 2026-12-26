@@ -60,7 +60,7 @@ function ChartTooltip({ active, payload, weekly }) {
     </div>
   )
 }
-function PieTooltip({ active, payload, total }) {
+function PieTooltip({ active, payload, total, interactive }) {
   if (!active || !payload?.length) return null
   const item = payload[0]?.payload
   if (!item) return null
@@ -77,7 +77,7 @@ function PieTooltip({ active, payload, total }) {
           {item.value} ({pct}%)
         </span>
       </div>
-
+      {interactive && <div className="chart-tooltip-hint">Click for details →</div>}
     </div>
   )
 }
@@ -213,7 +213,7 @@ function Ring({ data, title, onSelect }) {
               onClick={(entry) => onSelect?.(entry?.payload || entry)}
             />
             <Tooltip
-              content={<PieTooltip total={total} />}
+              content={<PieTooltip total={total} interactive={Boolean(onSelect)} />}
               allowEscapeViewBox={{ x: false, y: false }}
               wrapperStyle={{ zIndex: 40, pointerEvents: "none", outline: "none" }}
             />
