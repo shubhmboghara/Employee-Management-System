@@ -3,7 +3,7 @@ import { adminPermissions, defaultAdminPermissions } from "../models/fields.js"
 import { transaction } from "../config/db.js"
 import { check, pick, found } from "../utils/check.js"
 import { sendCode } from "./auth.service.js"
-import { appUrlForRole, sendEmail } from "./mail.service.js"
+import { appUrlForRole, sendEmail, inrText } from "./mail.service.js"
 import { today } from "../utils/date.js"
 export const getAllEmployeesService = () =>
   User.find({ role: "Employee" }).populate("department designation").sort({ createdAt: -1 }).lean()
@@ -187,11 +187,19 @@ export const updateEmployeeService = async (body, admin, id) => {
     previousEmail = "",
     emailChanged = false,
     deactivated = false,
-    reactivatedVerified = false
+    reactivatedVerified = false,
+    prevSalary = 0,
+    prevDept = "",
+    prevDesig = "",
+    prevType = ""
   const user = await transaction(async () => {
     const employee = await employeeById(id, false)
     previousEmail = employee.email
     const wasActive = employee.active
+    prevSalary = employee.basicSalary
+    prevDept = String(employee.department || "")
+    prevDesig = String(employee.designation || "")
+    prevType = employee.employmentType
     employee.set(cleanOptional(pick(body, fields + " active")))
     await assignments(employee)
     emailChanged = previousEmail !== employee.email
@@ -241,6 +249,31 @@ export const updateEmployeeService = async (body, admin, id) => {
         appUrlForRole(user.role) +
         "/login.",
     })
+  if (user.active && !deactivated && !emailChanged && !reactivatedVerified) {
+    const changes = []
+    if (user.basicSalary !== prevSalary)
+      changes.push("Basic salary: " + inrText(prevSalary) + " -> " + inrText(user.basicSalary))
+    if (String(user.department || "") !== prevDept) {
+      const d = await Department.findById(user.department).select("name").lean()
+      changes.push("Department: " + (d?.name || "Updated"))
+    }
+    if (String(user.designation || "") !== prevDesig) {
+      const g = await Designation.findById(user.designation).select("name").lean()
+      changes.push("Designation: " + (g?.name || "Updated"))
+    }
+    if (user.employmentType !== prevType)
+      changes.push("Employment type: " + prevType + " -> " + user.employmentType)
+    if (changes.length && user.email)
+      await sendEmail({
+        to: user.email,
+        subject: "EMS • Employment details updated",
+        text:
+          "Hi " +
+          user.name +
+          ",\n\nYour employment details were updated by an administrator:\n" +
+          changes.join("\n"),
+      })
+  }
   if (needInvite) {
     let inviteSent = true
     await sendCode(user).catch(() => {

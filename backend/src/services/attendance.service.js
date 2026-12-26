@@ -302,11 +302,32 @@ export const decideService = async ({ status, feedback }, user, id) => {
 export const balanceService = async (body, user, id) => {
   for (const key of ["casual", "sick", "paid"])
     check(body[key] === undefined || typeof body[key] !== "boolean", "Invalid " + key + " balance")
-  await employeeById(id, false)
-  return found(
+  const emp = await employeeById(id, false)
+  const previous = found(await LeaveBalance.findOne({ employee: id }).lean())
+  const updated = found(
     await LeaveBalance.findOneAndUpdate({ employee: id }, pick(body, "casual sick paid"), {
       returnDocument: "after",
       runValidators: true,
     }),
   )
+  const changed =
+    previous.casual !== updated.casual ||
+    previous.sick !== updated.sick ||
+    previous.paid !== updated.paid
+  if (changed && emp.email)
+    await sendEmail({
+      to: emp.email,
+      subject: "EMS • Leave balance updated",
+      text:
+        "Hi " +
+        emp.name +
+        ",\n\nYour leave balance was updated by an administrator.\nCasual: " +
+        updated.casual +
+        " day(s)\nSick: " +
+        updated.sick +
+        " day(s)\nPaid: " +
+        updated.paid +
+        " day(s)",
+    })
+  return updated
 }
