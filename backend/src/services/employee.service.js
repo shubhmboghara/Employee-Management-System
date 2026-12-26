@@ -29,6 +29,7 @@ export const promoteEmployeeService = async (body, superAdmin, id) => {
     account.isSuperAdmin = false
     account.permissions = parsePermissions(body.permissions, defaultAdminPermissions)
     account.session = null
+    account.employeeSession = null
     await account.save()
     await Notification.create({
       employee: account.id,
@@ -93,6 +94,7 @@ export const demoteAdminService = async (body, superAdmin, id) => {
     account.isSuperAdmin = false
     account.permissions = []
     account.session = null
+    account.employeeSession = null
     await account.save()
     await Notification.create({
       employee: account.id,
@@ -211,6 +213,7 @@ export const updateEmployeeService = async (body, admin, id) => {
     }
     if (!employee.active || emailChanged) {
       employee.session = null
+      employee.employeeSession = null
       await OTP.deleteMany({ employee: id })
     }
     if (employee.active && !employee.verified && (emailChanged || reactivated)) needInvite = true

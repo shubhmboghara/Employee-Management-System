@@ -3,7 +3,7 @@ import { Salary, Notification, User } from "../models/index.js"
 import { transaction } from "../config/db.js"
 import { check, found } from "../utils/check.js"
 import { employeeById } from "./employee.service.js"
-import { hasPermission } from "../middleware/auth.middleware.js"
+import { hasPermission, isAdminPortal } from "../middleware/auth.middleware.js"
 import { today } from "../utils/date.js"
 import { sendEmail, inrText } from "./mail.service.js"
 const parseAmount = (value, name) => {
@@ -236,16 +236,15 @@ export const paidService = async (body, user, id) => {
   return updated
 }
 export const slipService = async (body, user, id) => {
-  const isOwner = user.role !== "Admin"
-  const canAll =
-    user.role === "Admin" && (hasPermission(user, "salary") || hasPermission(user, "reports"))
-  const filter = isOwner
+  const admin = isAdminPortal(user)
+  const canAll = admin && (hasPermission(user, "salary") || hasPermission(user, "reports"))
+  const filter = !admin
     ? { _id: id, employee: user.id }
     : canAll
       ? { _id: id }
       : { _id: id, employee: user.id }
   const record = await Salary.findOne(filter)
-  if (!record && user.role === "Admin" && !canAll) check(false, "Permission denied", 403)
+  if (!record && admin && !canAll) check(false, "Permission denied", 403)
   found(record)
   return (await buildSlipPdf(record)).toString("base64")
 }

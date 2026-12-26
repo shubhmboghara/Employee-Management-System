@@ -2,6 +2,7 @@ import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
 import { randomInt, randomUUID, createHmac, timingSafeEqual } from "node:crypto"
 import { User, OTP } from "../models/index.js"
+import { canAccessEmployeePortal } from "../middleware/auth.middleware.js"
 import { check } from "../utils/check.js"
 import { transaction } from "../config/db.js"
 import { appUrlForRole, sendEmail } from "./mail.service.js"
@@ -83,7 +84,10 @@ export const resetService = async ({ email, password, otp }) => {
       }),
       invalid,
     )
-    await User.updateOne({ _id: user.id }, { password: hashed, verified: true, session: null })
+    await User.updateOne(
+      { _id: user.id },
+      { password: hashed, verified: true, session: null, employeeSession: null },
+    )
   })
   await sendEmail({
     to: user.email,
@@ -97,17 +101,19 @@ export const resetService = async ({ email, password, otp }) => {
         : "Your EMS account is now activated. You can sign in at " + appUrlForRole(user.role) + "/login."),
   })
 }
-const tokens = async (user, previous) => {
+const tokens = async (user, previous, portal = user.role === "Admin" ? "admin" : "employee") => {
   const session = randomUUID()
+  const field = portal === "employee" ? "employeeSession" : "session"
   const updated = await User.findOneAndUpdate(
     { _id: user.id, active: true, verified: true, role: user.role, ...previous },
-    { session },
+    { [field]: session },
     { returnDocument: "after" },
   )
   check(updated, "Session expired", 401)
-  const claims = { _id: user.id, session }
+  const claims = { _id: user.id, session, portal }
   return {
     user: updated,
+    portal,
     accessToken: jwt.sign(claims, env.ACCESS_TOKEN_SECRET, { expiresIn: "15m", algorithm: "HS256" }),
     refreshToken: jwt.sign(claims, env.REFRESH_TOKEN_SECRET, { expiresIn: "7d", algorithm: "HS256" }),
   }
@@ -124,14 +130,15 @@ export const loginUserService = async ({ email, password }, role) => {
     "Check credentials or activate your account",
     401,
   )
+  const allowed =
+    !role || (role === "Admin" ? user.role === "Admin" : canAccessEmployeePortal(user))
   check(
-    !role || user.role === role,
-    role === "Admin"
-      ? "Admin access required"
-      : "Use the Admin console to sign in",
+    allowed,
+    role === "Admin" ? "Admin access required" : "Use the Admin console to sign in",
     403,
   )
-  return tokens(user, { password: user.password })
+  const portal = role ? role.toLowerCase() : user.role === "Admin" ? "admin" : "employee"
+  return tokens(user, { password: user.password }, portal)
 }
 export const verifyService = async (token, refresh = false, role) => {
   let claims
@@ -142,27 +149,37 @@ export const verifyService = async (token, refresh = false, role) => {
   } catch {
     check(false, "Sign in required", 401)
   }
+  const portal = claims.portal === "employee" ? "employee" : claims.portal === "admin" ? "admin" : null
+  if (role && portal && portal !== role.toLowerCase()) check(false, "Sign in required", 401)
+  const field = portal === "employee" ? "employeeSession" : "session"
   const user = await User.findOne({
     _id: claims._id,
-    session: claims.session,
+    [field]: claims.session,
     active: true,
     verified: true,
   })
   check(user, "Session expired", 401)
+  const resolvedPortal = portal || (user.role === "Admin" ? "admin" : "employee")
+  const allowed =
+    !role ||
+    (role === "Admin"
+      ? user.role === "Admin" && resolvedPortal === "admin"
+      : canAccessEmployeePortal(user) && resolvedPortal === "employee")
   check(
-    !role || user.role === role,
-    role === "Admin"
-      ? "Admin access required"
-      : "Use the Admin console to sign in",
+    allowed,
+    role === "Admin" ? "Admin access required" : "Use the Admin console to sign in",
     403,
   )
-  return refresh ? tokens(user, { session: claims.session }) : user
+  if (refresh) return tokens(user, { [field]: claims.session }, resolvedPortal)
+  user.portal = resolvedPortal
+  return user
 }
 export const logoutService = async (body, user) => {
-  await User.updateOne({ _id: user.id }, { session: null })
+  const field = user.portal === "employee" ? "employeeSession" : "session"
+  await User.updateOne({ _id: user.id }, { [field]: null })
 }
 export const changeService = async ({ currentPassword, password }, user) => {
-  const account = await User.findById(user.id).select("+password +session")
+  const account = await User.findById(user.id).select("+password +session +employeeSession")
   check(account?.password, "Account unavailable", 401)
   check(
     typeof currentPassword === "string" &&
@@ -170,10 +187,11 @@ export const changeService = async ({ currentPassword, password }, user) => {
     "Incorrect password",
   )
   const hashed = await hashPassword(password)
+  const field = user.portal === "employee" ? "employeeSession" : "session"
   await transaction(async () => {
     const updated = await User.updateOne(
-      { _id: user.id, active: true, verified: true, session: account.session },
-      { password: hashed, session: null },
+      { _id: user.id, active: true, verified: true, [field]: account[field] },
+      { password: hashed, session: null, employeeSession: null },
     )
     check(updated.matchedCount, "Session expired", 401)
     await OTP.deleteMany({ employee: user.id })

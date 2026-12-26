@@ -1,5 +1,10 @@
 import { Router } from "express"
-import { verifyJwt, hasPermission, requirePermission } from "../middleware/auth.middleware.js"
+import {
+  verifyJwt,
+  hasPermission,
+  requirePermission,
+  isAdminPortal,
+} from "../middleware/auth.middleware.js"
 import employees from "./employee.route.js"
 import attendance from "./attendance.route.js"
 import salary from "./salary.route.js"
@@ -27,7 +32,7 @@ for (const [path, Model] of Object.entries(collections)) {
   router.get(
     "/" + path,
     controller((body, user) => {
-      if (user.role === "Admin")
+      if (isAdminPortal(user))
         check(
           hasPermission(user, perm) || (path !== "balances" && hasPermission(user, "reports")),
           "Permission denied",

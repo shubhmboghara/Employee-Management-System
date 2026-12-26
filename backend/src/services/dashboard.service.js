@@ -12,7 +12,7 @@ import {
   User,
 } from "../models/index.js"
 import { adminPermissions } from "../models/fields.js"
-import { hasPermission } from "../middleware/auth.middleware.js"
+import { hasPermission, isAdminPortal } from "../middleware/auth.middleware.js"
 import { office, getAllEmployeesService, getAdminsService } from "./employee.service.js"
 import { today } from "../utils/date.js"
 import { listRecords } from "./attendance.service.js"
@@ -33,7 +33,7 @@ const employeeSummary = (includePay) =>
     .sort({ createdAt: -1 })
     .lean()
 export const getDashboardService = async (body, user) => {
-  const admin = user.role === "Admin"
+  const admin = isAdminPortal(user)
   const can = (permission) => hasPermission(user, permission)
   const data = {
     user: await user.populate("department designation"),

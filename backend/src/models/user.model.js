@@ -10,6 +10,7 @@ export const User = model("User", {
   email: { ...text, unique: true, lowercase: true, match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/ },
   password: { type: String, select: false },
   session: { type: String, select: false },
+  employeeSession: { type: String, select: false },
   role: choice("Employee", "Admin"),
   isSuperAdmin: { type: Boolean, default: false },
   permissions: { type: [String], enum: adminPermissions, default: [] },

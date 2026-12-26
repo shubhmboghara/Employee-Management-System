@@ -3,14 +3,14 @@ import { transaction } from "../config/db.js"
 import { employeeById } from "./employee.service.js"
 import { pick, found, check } from "../utils/check.js"
 import { own } from "./attendance.service.js"
-import { hasPermission } from "../middleware/auth.middleware.js"
+import { hasPermission, isAdminPortal } from "../middleware/auth.middleware.js"
 import { sendEmail, sendBulkEmail } from "./mail.service.js"
 const taskMsg = (title) => ("New task • " + title).slice(0, 500)
 const taskFilter = (id, employee, title) => ({
   $or: [{ task: id }, { task: { $exists: false }, employee, message: taskMsg(title) }],
 })
 export const saveTaskService = async (body, user, id) => {
-  const admin = user.role === "Admin"
+  const admin = isAdminPortal(user)
   let previous = "",
     prevTitle = "",
     prevStatus = "",

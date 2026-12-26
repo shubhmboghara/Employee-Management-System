@@ -3,10 +3,14 @@ import { transaction } from "../config/db.js"
 import { check, found, pick } from "../utils/check.js"
 import { clock, today, validDate, shift, hours } from "../utils/date.js"
 import { office, employeeById, employeeRecordById } from "./employee.service.js"
-import { hasPermission } from "../middleware/auth.middleware.js"
+import {
+  hasPermission,
+  isAdminPortal,
+  canAccessEmployeePortal,
+} from "../middleware/auth.middleware.js"
 import { sendEmail, sendBulkEmail } from "./mail.service.js"
 const clip = (s) => String(s || "").slice(0, 500)
-export const own = (user) => (user.role === "Admin" ? {} : { employee: user.id })
+export const own = (user) => (isAdminPortal(user) ? {} : { employee: user.id })
 export const listRecords = (Model, user) =>
   Model.find(own(user))
     .populate("employee", "name employeeId department image")
@@ -19,7 +23,11 @@ export const listRecords = (Model, user) =>
     )
     .lean()
 const onDuty = (user) =>
-  check(user.role === "Employee" && user.joiningDate <= today(), "Employee access required", 403)
+  check(
+    canAccessEmployeePortal(user) && Boolean(user.joiningDate) && user.joiningDate <= today(),
+    "Employee access required",
+    403,
+  )
 export const checkInService = (body, user) =>
   transaction(async () => {
     onDuty(user)
@@ -55,7 +63,7 @@ export const checkInService = (body, user) =>
     })
   })
 export const checkOutService = async (body, user) => {
-  check(user.role === "Employee" || user.employeeId, "Employee access required", 403)
+  check(canAccessEmployeePortal(user), "Employee access required", 403)
   const entry = await Attendance.findOne({
     employee: user.id,
     checkIn: { $gt: new Date(Date.now() - 86400000) },
@@ -193,7 +201,7 @@ export const applyService = async ({ type, start, end, reason, expectedDays }, u
   return leave
 }
 export const decideService = async ({ status, feedback }, user, id) => {
-  const admin = user.role === "Admin"
+  const admin = isAdminPortal(user)
   const cleanFeedback = typeof feedback === "string" ? feedback.trim() : ""
   let targetEmail = "",
     targetName = "",

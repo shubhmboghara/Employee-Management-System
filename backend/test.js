@@ -361,8 +361,37 @@ try {
   assert.equal(promoted.isSuperAdmin, false)
   assert.deepEqual(promoted.permissions, ["attendance", "leaves"])
   await call(empFresh.accessToken, "/dashboard", "GET", undefined, 401)
-  await call("", "/auth/employee/login", "POST", { email: a.user.email, password }, 403)
   const newAdmin = await call("", "/auth/admin/login", "POST", { email: a.user.email, password })
+  // Promoted senior employees (non-super admins with employeeId) can also use the Employee Portal simultaneously
+  const dualEmp = await call("", "/auth/employee/login", "POST", { email: a.user.email, password })
+  assert.ok(dualEmp.cookie.startsWith("refreshToken="))
+  const dualEmpDash = await call(dualEmp.accessToken, "/dashboard")
+  assert.equal(dualEmpDash.admins, undefined)
+  assert.equal(dualEmpDash.employees, undefined)
+  assert.equal(dualEmpDash.settings.sequence, undefined)
+  assert.ok(dualEmpDash.attendance.every((r) => String(r.employee?._id || r.employee) === employee))
+  assert.ok(dualEmpDash.leaves.every((r) => String(r.employee?._id || r.employee) === employee))
+  assert.ok(dualEmpDash.salary.every((r) => String(r.employee?._id || r.employee) === employee))
+  // Employee portal token cannot access admin endpoints or swap cookies to admin refresh
+  await call("", "/auth/admin/refresh-token", "POST", {}, 401, dualEmp.cookie)
+  await call(dualEmp.accessToken, "/employees", "GET", undefined, 403)
+  await call(dualEmp.accessToken, "/auth/admin/logout", "POST", {}, 403)
+  await call(dualEmp.accessToken, "/attendance", "POST", correction, 403)
+  // Self-service leave apply & cancel works on Employee Portal for promoted admin
+  const dualLeave = await call(
+    dualEmp.accessToken,
+    "/leaves",
+    "POST",
+    { type: "Unpaid Leave", start: shift(day, 25), end: shift(day, 25), reason: "Dual check" },
+    201,
+  )
+  await call(dualEmp.accessToken, "/leaves/" + dualLeave._id, "PATCH", { status: "Cancelled" })
+  // Logging out of Employee Portal leaves the Admin Console session active
+  const dualEmpRot = await call("", "/auth/employee/refresh-token", "POST", {}, 200, dualEmp.cookie)
+  await call(dualEmpRot.accessToken, "/auth/employee/logout", "POST", {})
+  await call(dualEmpRot.accessToken, "/dashboard", "GET", undefined, 401)
+  await call(newAdmin.accessToken, "/dashboard")
+  const dualEmp2 = await call("", "/auth/employee/login", "POST", { email: a.user.email, password })
   const newAdminDash = await call(newAdmin.accessToken, "/dashboard")
   assert.equal(newAdminDash.admins, undefined)
   assert.equal(newAdminDash.salary.length, 0)
@@ -413,11 +442,12 @@ try {
   const adminsAfter = await call(admin, "/admins")
   assert.equal(adminsAfter.length, 2)
   assert.ok(!(await call(admin, "/employees")).some((e) => e._id === employee))
-  // Super admin revokes/demotes back to Employee
+  // Super admin revokes/demotes back to Employee — invalidates both portal sessions
   const demoted = await call(admin, "/admins/" + employee + "/demote", "PATCH", {})
   assert.equal(demoted.role, "Employee")
   assert.deepEqual(demoted.permissions, [])
   await call(newAdmin.accessToken, "/dashboard", "GET", undefined, 401)
+  await call(dualEmp2.accessToken, "/dashboard", "GET", undefined, 401)
   await call("", "/auth/admin/login", "POST", { email: a.user.email, password }, 403)
   const restored = await call("", "/auth/employee/login", "POST", { email: a.user.email, password })
   const restoredDash = await call(restored.accessToken, "/dashboard")

@@ -62,7 +62,10 @@ export default function App() {
     set([401, 403].includes(error.status ?? error.response?.status) ? "login" : "error")
   }
   async function openWorkspace(user, path = pathname) {
-    if (user.role !== "Employee") return set("login")
+    const allowed =
+      user.role === "Employee" ||
+      (user.role === "Admin" && !user.isSuperAdmin && Boolean(user.employeeId))
+    if (!allowed) return set("login")
     set("loading")
     await load(["/", "/login", "/activate"].includes(path))
   }

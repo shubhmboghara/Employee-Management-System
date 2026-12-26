@@ -28,9 +28,11 @@ export const controller = (service, required = "", status = 200, cookieName = "r
     const result = await service(body, req.user, req.params.id, req.file, incomingCookie)
     const targetCookie =
       cookieName === "auto"
-        ? (result?.user?.role || req.user?.role) === "Admin"
-          ? "adminRefreshToken"
-          : "refreshToken"
+        ? (result?.portal || req.user?.portal) === "employee"
+          ? "refreshToken"
+          : (result?.user?.role || req.user?.role) === "Admin"
+            ? "adminRefreshToken"
+            : "refreshToken"
         : cookieName
     if (result?.refreshToken) {
       res.cookie(targetCookie, result.refreshToken, cookieOptions())
@@ -40,7 +42,10 @@ export const controller = (service, required = "", status = 200, cookieName = "r
     if (["/logout", "/admin/logout", "/employee/logout"].includes(cleanPath))
       res.clearCookie(targetCookie, cookieOptions())
     if (cleanPath === "/change-password") {
-      const roleCookie = req.user?.role === "Admin" ? "adminRefreshToken" : "refreshToken"
+      const roleCookie =
+        req.user?.portal === "employee" || req.user?.role !== "Admin"
+          ? "refreshToken"
+          : "adminRefreshToken"
       res.clearCookie(roleCookie, cookieOptions())
     }
     res.status(status).json(new ApiResponse(status, result ?? null))

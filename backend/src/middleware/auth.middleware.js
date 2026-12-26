@@ -7,12 +7,16 @@ export const verifyJwt = asyncHandler(async (req, res, next) => {
   req.user = await verifyService(match?.[1] || "")
   next()
 })
+export const isDualEmployee = (user) => Boolean(user?.employeeId && !user?.isSuperAdmin)
+export const canAccessEmployeePortal = (user) =>
+  user?.role === "Employee" || (user?.role === "Admin" && isDualEmployee(user))
+export const isAdminPortal = (user) => user?.role === "Admin" && user?.portal !== "employee"
 export const adminOnly = (req, res, next) => {
-  check(req.user.role === "Admin", "Admin access required", 403)
+  check(isAdminPortal(req.user), "Admin access required", 403)
   next()
 }
 export const hasPermission = (user, permission) =>
-  user.role === "Admin" &&
+  isAdminPortal(user) &&
   (user.isSuperAdmin === true || (user.permissions || []).includes(permission))
 export const requirePermission = (...permissions) => (req, res, next) => {
   check(
@@ -24,13 +28,18 @@ export const requirePermission = (...permissions) => (req, res, next) => {
 }
 export const superAdminOnly = (req, res, next) => {
   check(
-    req.user.role === "Admin" && req.user.isSuperAdmin === true,
+    isAdminPortal(req.user) && req.user.isSuperAdmin === true,
     "Super admin access required",
     403,
   )
   next()
 }
 export const employeeOnly = (req, res, next) => {
-  check(req.user.role === "Employee", "Employee portal access only", 403)
+  check(
+    canAccessEmployeePortal(req.user) &&
+      (req.user.role === "Employee" || req.user.portal === "employee"),
+    "Employee portal access only",
+    403,
+  )
   next()
 }
