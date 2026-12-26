@@ -5,11 +5,16 @@ export const stages = ["Pending", "In Progress", "Completed"]
 export default function Tasks({ admin, employees, tasks: rows, today, edit, title }) {
   const [board, toggle] = useState(false)
   function form(row) {
+    const assignable = admin
+      ? (employees || []).filter(
+          (e) => e.active || (row && e._id === row.employee?._id),
+        )
+      : []
     const fields = admin
       ? [
           "title",
           "description:textarea",
-          ["employee", employees.filter((e) => e.active)],
+          ["employee", assignable],
           "deadline:date",
           ["priority", ["Low", "Medium", "High", "Urgent"]],
         ]
@@ -86,7 +91,7 @@ export default function Tasks({ admin, employees, tasks: rows, today, edit, titl
                     <p>{r.employee?.name}</p>
                     <p>{deadline(r)}</p>
                     {r.remarks && <p className="whitespace-pre-line">{r.remarks}</p>}
-                    <div className="flex">{actions(r)}</div>
+                    <div className="flex gap-2">{actions(r)}</div>
                   </article>
                 ))}
               </section>

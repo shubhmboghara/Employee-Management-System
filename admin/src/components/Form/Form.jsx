@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useEffect, useId } from "react"
 import { FiEye, FiEyeOff, FiX } from "react-icons/fi"
 const LABELS = {
   employeeId: "Employee ID",
@@ -24,13 +24,14 @@ export const label = (key) =>
   LABELS[key] || key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase())
 export function Modal({ title, close, children }) {
   const ref = useRef()
+  const titleId = useId()
   useEffect(() => {
     ref.current.showModal()
   }, [])
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog ref={ref} aria-labelledby={titleId} onCancel={close}>
       <div className="row mb-5">
-        <h2>{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button type="button" aria-label="Close" onClick={close}>
           <FiX />
         </button>
@@ -39,12 +40,12 @@ export function Modal({ title, close, children }) {
     </dialog>
   )
 }
-function Field({ field, value, skipPasswordPattern }) {
+function Field({ field, value, skipPasswordPattern, minDate, numberMax, idPrefix }) {
   const [show, set] = useState(false)
   const [key, type, caption, optional] = typeof field === "string" ? field.split(":") : field
   const password = type === "password"
   const isMoney = type === "number" && INR_FIELDS.has(key)
-  const inputId = "field-" + key
+  const inputId = idPrefix + "-" + key
   const props = {
     id: inputId,
     name: key,
@@ -85,8 +86,8 @@ function Field({ field, value, skipPasswordPattern }) {
             type={password && show ? "text" : type || "text"}
             placeholder={PLACEHOLDERS[key]}
             autoComplete={autoComplete}
-            min={type === "number" ? 0 : undefined}
-            max={type === "number" ? 1000000000 : undefined}
+            min={type === "number" ? 0 : type === "date" && minDate && key === "start" ? minDate : type === "date" && minDate && key === "end" ? minDate : undefined}
+            max={type === "number" ? (numberMax ?? 1000000000) : undefined}
             maxLength={password ? 72 : 500}
             pattern={
               password && skipPasswordPattern
@@ -112,6 +113,7 @@ function Field({ field, value, skipPasswordPattern }) {
           {password && (
             <button
               aria-label="Toggle password"
+              aria-pressed={show}
               className="absolute right-1 top-1"
               type="button"
               onClick={() => set(!show)}
@@ -130,12 +132,15 @@ export default function Form({
   submit,
   action = "Save changes",
   skipPasswordPattern = false,
+  minDate,
+  numberMax,
   validate,
   onCancel,
   note,
   renderFooter,
   children,
 }) {
+  const idPrefix = useId()
   const [busy, set] = useState(false),
     [slow, setSlow] = useState(false),
     [error, fail] = useState("")
@@ -187,6 +192,9 @@ export default function Form({
           field={field}
           value={initial[(typeof field === "string" ? field.split(":") : field)[0]]}
           skipPasswordPattern={skipPasswordPattern}
+          minDate={minDate}
+          numberMax={numberMax}
+          idPrefix={idPrefix}
         />
       ))}
       {children}
@@ -203,7 +211,7 @@ export default function Form({
       )}
       <div className={"col-span-full flex gap-2 " + (onCancel ? "justify-end" : "")}>
         {onCancel && (
-          <button type="button" className="btn-outline" onClick={onCancel}>
+          <button type="button" disabled={busy} className="btn-outline" onClick={onCancel}>
             Cancel
           </button>
         )}

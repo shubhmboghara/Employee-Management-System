@@ -2,7 +2,7 @@ import { controller } from "./controller.js"
 import * as employees from "../services/employee.service.js"
 export const createEmployeeController = controller(
   employees.createEmployeeService,
-  "name email phone department designation joiningDate basicSalary",
+  "name email department designation joiningDate basicSalary",
   201,
 )
 export const updateEmployeeController = controller(employees.updateEmployeeService)

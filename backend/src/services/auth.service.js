@@ -1,10 +1,10 @@
 import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
-import nodemailer from "nodemailer"
 import { randomInt, randomUUID, createHmac, timingSafeEqual } from "node:crypto"
 import { User, OTP } from "../models/index.js"
 import { check } from "../utils/check.js"
 import { transaction } from "../config/db.js"
+import { appUrlForRole, sendEmail } from "./mail.service.js"
 const env = process.env
 const validPassword = (password) =>
   typeof password === "string" &&
@@ -20,16 +20,7 @@ const sameDigest = (a, b) => {
   const bufB = Buffer.from(String(b || ""), "utf8")
   return bufA.length === bufB.length && timingSafeEqual(bufA, bufB)
 }
-let transporter, dummyHash
-const mailClient = () => {
-  if (!transporter) transporter = nodemailer.createTransport(env.SMTP_URL, { pool: true })
-  return transporter
-}
-const appUrlForRole = (role) => {
-  const list = (env.corsOrigin || "").split(",").map((u) => u.trim()).filter(Boolean)
-  const adminUrl = list.find((u) => u.includes("3002") || u.includes("admin")) || list[1] || list[0]
-  return role === "Admin" ? adminUrl : list[0]
-}
+let dummyHash
 export const sendCode = async (user) => {
   const code = String(randomInt(100000, 1000000))
   await OTP.findOneAndUpdate(
@@ -38,6 +29,7 @@ export const sendCode = async (user) => {
     { upsert: true },
   )
   const baseUrl = appUrlForRole(user.role)
+  const path = user.role === "Admin" || user.verified ? "/login" : "/activate"
   const text =
     "Your EMS " +
     (user.verified ? "password reset" : "account activation") +
@@ -45,39 +37,29 @@ export const sendCode = async (user) => {
     code +
     ". Valid for 10 minutes. Open " +
     baseUrl +
-    (user.role === "Admin" ? "/login" : "/activate")
-  if (!env.SMTP_URL && env.NODE_ENV === "development") {
-    console.info(user.email, text)
-    return
-  }
-  check(env.SMTP_URL && env.MAIL_FROM, "Mail delivery unavailable", 503)
-  try {
-    await mailClient().sendMail({
-      from: env.MAIL_FROM,
-      to: user.email,
-      subject: "EMS • Verify your email",
-      text,
-    })
-  } catch {
-    transporter = null
-    check(false, "Mail delivery failed. Request a new code after checking SMTP.", 503)
-  }
+    path
+  await sendEmail(
+    { to: user.email, subject: "EMS • Verify your email", text },
+    { strict: true },
+  )
 }
 export const forgotService = async ({ email }) => {
   const user = await User.findOne({ email, active: true })
   if (user) await sendCode(user)
 }
 export const resetService = async ({ email, password, otp }) => {
-  const user = await User.findOne({ email, active: true })
-  const invalid = "Invalid or expired code"
-  check(user && /^\d{6}$/.test(otp), invalid)
   check(validPassword(password), "Use 8–72 bytes including letters and numbers")
+  const invalid = "Invalid or expired code"
+  check(/^\d{6}$/.test(otp), invalid)
+  const user = await User.findOne({ email, active: true })
+  check(user, invalid)
   const entry = await OTP.findOneAndUpdate(
     { employee: user.id, expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } },
     { $inc: { attempts: 1 } },
   )
   check(entry && sameDigest(entry.digest, digest(String(otp))), invalid)
   const hashed = await hashPassword(password)
+  const wasVerified = user.verified
   await transaction(async () => {
     check(
       await OTP.findOneAndDelete({
@@ -89,11 +71,22 @@ export const resetService = async ({ email, password, otp }) => {
     )
     await User.updateOne({ _id: user.id }, { password: hashed, verified: true, session: null })
   })
+  await sendEmail({
+    to: user.email,
+    subject: wasVerified ? "EMS • Password reset successful" : "EMS • Account activated",
+    text:
+      "Hi " +
+      user.name +
+      ",\n\n" +
+      (wasVerified
+        ? "Your EMS password was just reset. All previous sessions have been signed out. If you did not do this, contact your administrator immediately."
+        : "Your EMS account is now activated. You can sign in at " + appUrlForRole(user.role) + "/login."),
+  })
 }
 const tokens = async (user, previous) => {
   const session = randomUUID()
   const updated = await User.findOneAndUpdate(
-    { _id: user.id, active: true, ...previous },
+    { _id: user.id, active: true, verified: true, role: user.role, ...previous },
     { session },
     { returnDocument: "after" },
   )
@@ -101,8 +94,8 @@ const tokens = async (user, previous) => {
   const claims = { _id: user.id, session }
   return {
     user: updated,
-    accessToken: jwt.sign(claims, env.ACCESS_TOKEN_SECRET, { expiresIn: "15m" }),
-    refreshToken: jwt.sign(claims, env.REFRESH_TOKEN_SECRET, { expiresIn: "7d" }),
+    accessToken: jwt.sign(claims, env.ACCESS_TOKEN_SECRET, { expiresIn: "15m", algorithm: "HS256" }),
+    refreshToken: jwt.sign(claims, env.REFRESH_TOKEN_SECRET, { expiresIn: "7d", algorithm: "HS256" }),
   }
 }
 export const loginUserService = async ({ email, password }, role) => {
@@ -129,7 +122,9 @@ export const loginUserService = async ({ email, password }, role) => {
 export const verifyService = async (token, refresh = false, role) => {
   let claims
   try {
-    claims = jwt.verify(token, refresh ? env.REFRESH_TOKEN_SECRET : env.ACCESS_TOKEN_SECRET)
+    claims = jwt.verify(token, refresh ? env.REFRESH_TOKEN_SECRET : env.ACCESS_TOKEN_SECRET, {
+      algorithms: ["HS256"],
+    })
   } catch {
     check(false, "Sign in required", 401)
   }
@@ -153,12 +148,28 @@ export const logoutService = async (body, user) => {
   await User.updateOne({ _id: user.id }, { session: null })
 }
 export const changeService = async ({ currentPassword, password }, user) => {
-  const account = await User.findById(user.id).select("+password")
+  const account = await User.findById(user.id).select("+password +session")
+  check(account?.password, "Account unavailable", 401)
   check(
     typeof currentPassword === "string" &&
       (await bcrypt.compare(currentPassword, account.password)),
     "Incorrect password",
   )
-  await User.updateOne({ _id: user.id }, { password: await hashPassword(password), session: null })
-  await OTP.deleteMany({ employee: user.id })
+  const hashed = await hashPassword(password)
+  await transaction(async () => {
+    const updated = await User.updateOne(
+      { _id: user.id, active: true, verified: true, session: account.session },
+      { password: hashed, session: null },
+    )
+    check(updated.matchedCount, "Session expired", 401)
+    await OTP.deleteMany({ employee: user.id })
+  })
+  await sendEmail({
+    to: account.email,
+    subject: "EMS • Password changed",
+    text:
+      "Hi " +
+      account.name +
+      ",\n\nYour EMS password was just changed and all active sessions have been signed out. If you did not do this, reset your password and contact your administrator immediately.",
+  })
 }

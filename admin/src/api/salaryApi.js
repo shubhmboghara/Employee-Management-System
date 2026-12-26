@@ -10,7 +10,9 @@ export async function downloadSlip(row, notify) {
     const link = document.createElement("a")
     link.download = (row.employeeId + "-" + row.month).replace(/[^a-zA-Z0-9_-]/g, "") + ".pdf"
     link.href = url
+    document.body.appendChild(link)
     link.click()
+    link.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   } catch (e) {
     notify(e.message)

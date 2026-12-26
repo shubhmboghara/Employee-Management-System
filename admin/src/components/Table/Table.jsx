@@ -37,10 +37,19 @@ export const formatDateTime = (value) => {
         timeZone: "Asia/Kolkata",
       })
 }
-export const badge = (status) => <span className={"badge " + status.split(" ")[0]}>{status}</span>
+export const badge = (status) => {
+  const s = String(status || "")
+  return <span className={"badge " + s.split(" ")[0]}>{s}</span>
+}
+function Avatar({ user }) {
+  const [broken, setBroken] = useState(false)
+  if (user?.image && !broken)
+    return <img alt="" src={user.image} onError={() => setBroken(true)} />
+  return <b className="avatar">{user?.name?.[0] || "?"}</b>
+}
 export const person = (user) => (
   <div className="flex items-center gap-3">
-    {user.image ? <img alt="" src={user.image} /> : <b className="avatar">{user.name?.[0] || "?"}</b>}
+    <Avatar user={user} />
     <div>
       {user.name}
       <p>{user.employeeId}</p>
@@ -100,24 +109,30 @@ export default function Table({
   hideSearch = false,
   emptyText = "No records yet",
   stickyActions = false,
+  searchKeys,
 }) {
   const [query, search] = useState(""),
     [page, go] = useState(0),
     [sort, order] = useState(""),
     [direction, reverse] = useState(1)
   const keys = Object.keys(columns)
+  const activeSearchKeys = searchKeys || keys
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const list = q ? rows.filter((row) => searchable(row, keys).includes(q)) : [...rows]
+    const list = q ? rows.filter((row) => searchable(row, activeSearchKeys).includes(q)) : [...rows]
     if (sort) {
-      const value = (row) => row[sort]?.name ?? row[sort] ?? ""
+      const value = (row) => {
+        if (row[sort]?.name !== undefined) return row[sort].name
+        if (row[sort] !== undefined) return row[sort]
+        return typeof columns[sort] === "function" ? String(columns[sort](row) ?? "") : ""
+      }
       list.sort(
         (a, b) =>
           direction * String(value(a)).localeCompare(String(value(b)), undefined, { numeric: true }),
       )
     }
     return list
-  }, [rows, query, sort, direction])
+  }, [rows, query, sort, direction, keys.join("|"), activeSearchKeys.join("|")])
   const current = Math.min(page, Math.max(0, Math.ceil(filtered.length / limit) - 1))
   const startIdx = filtered.length ? current * limit + 1 : 0
   const endIdx = Math.min(filtered.length, (current + 1) * limit)
@@ -149,7 +164,10 @@ export default function Table({
           <thead>
             <tr>
               {keys.map((k) => (
-                <th key={k}>
+                <th
+                  key={k}
+                  aria-sort={sort === k ? (direction === 1 ? "ascending" : "descending") : "none"}
+                >
                   <button
                     type="button"
                     onClick={() => {

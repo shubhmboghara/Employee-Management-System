@@ -183,14 +183,15 @@ function Trends({ weekly, monthly }) {
             <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="var(--line)" />
             <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} tickMargin={8} />
             <YAxis
-              width={weekly ? 26 : 42}
+              width={weekly ? 26 : 46}
               axisLine={false}
               tickLine={false}
               allowDecimals={false}
               fontSize={11}
-              tickFormatter={(n) => (n >= 1000 ? n / 1000 + "k" : n)}
+              tickFormatter={(n) => (n >= 1000 ? Math.round(n / 1000) + "k" : n)}
             />
             <Tooltip
+              formatter={(value, name) => (weekly ? [value, name] : [inr(value), name])}
               contentStyle={{ background: "var(--card)", borderRadius: 12 }}
               cursor={{ fill: "#88888822" }}
             />
@@ -382,7 +383,19 @@ export default function Dashboard(props) {
             {activities.length > 0 && (
               <List
                 title="Recent activity"
-                to={canNotice ? "/announcements" : "/"}
+                to={
+                  activities[0].deadline
+                    ? "/tasks"
+                    : activities[0].type
+                      ? "/leaves"
+                      : activities[0].month
+                        ? "/salary"
+                        : activities[0].employeeId
+                          ? "/employees"
+                          : canNotice
+                            ? "/announcements"
+                            : "/"
+                }
                 rows={activities}
                 render={(r) => (
                   <Link
@@ -403,7 +416,8 @@ export default function Dashboard(props) {
                       {r.title ||
                         (r.type
                           ? r.type + (r.employee?.name ? " · " + r.employee.name : "")
-                          : (r.month ? "Salary · " : "Employee · ") + r.name)}
+                          : (r.month ? "Salary · " + formatMonth(r.month) + " · " : "Employee · ") +
+                            r.name)}
                       <p>{formatDateTime(r.updatedAt || r.createdAt)}</p>
                     </span>
                     <p>{r.status || (r.employeeId ? "Updated" : "Published")}</p>
@@ -416,7 +430,7 @@ export default function Dashboard(props) {
       ) : (
         <>
           <div className="tools">
-            <button className="primary" onClick={() => applyLeave(edit)}>
+            <button className="primary" onClick={() => applyLeave(edit, balances, today)}>
               Apply leave
             </button>
             <Link to="/attendance">View attendance</Link>

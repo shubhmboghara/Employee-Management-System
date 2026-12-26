@@ -2,7 +2,7 @@ import { useState } from "react"
 import { FiDownload } from "react-icons/fi"
 import { salaries, downloadSlip } from "../../api/salaryApi"
 import Table, { Details, inr, badge, formatDate, formatMonth } from "../../components/Table/Table"
-export default function Salary({ admin, employees, salary, edit, notify, title }) {
+export default function Salary({ admin, employees, salary, edit, notify, title, today }) {
   const [downloading, setDownloading] = useState("")
   async function slip(row) {
     setDownloading(row._id)
@@ -13,7 +13,7 @@ export default function Salary({ admin, employees, salary, edit, notify, title }
     }
   }
   function generate() {
-    const active = employees.filter((e) => e.active)
+    const active = (employees || []).filter((e) => e.active)
     edit({
       title: "Generate salary",
       fields: [
@@ -24,6 +24,17 @@ export default function Salary({ admin, employees, salary, edit, notify, title }
         "deductions:number:Deductions:optional",
       ],
       initial: { allowances: 0, bonus: 0, deductions: 0 },
+      validate: (data) => {
+        const emp = active.find((e) => e._id === data.employee)
+        if (!emp) return "Select an employee"
+        if (today && data.month > today.slice(0, 7)) return "Cannot generate salary for a future month"
+        if (emp.joiningDate && data.month < emp.joiningDate.slice(0, 7))
+          return "Month precedes joining date"
+        const gross = (emp.basicSalary || 0) + Number(data.allowances || 0) + Number(data.bonus || 0)
+        if (gross > 1e9) return "Gross salary exceeds maximum allowed amount"
+        if (Number(data.deductions || 0) > gross) return "Deductions exceed gross salary"
+        return ""
+      },
       renderFooter: (data) => {
         const emp = active.find((e) => e._id === data.employee)
         const basic = emp?.basicSalary || 0
@@ -63,10 +74,16 @@ export default function Salary({ admin, employees, salary, edit, notify, title }
       <Table
         rows={salary}
         stickyActions
+        searchKeys={["month", "employeeId", "name", "status"]}
         emptyText="No salary records yet"
         columns={{
           month: (r) => <span className="whitespace-nowrap">{formatMonth(r.month)}</span>,
-          ...(admin ? { name: (r) => <span className="whitespace-nowrap">{r.name}</span> } : {}),
+          ...(admin
+            ? {
+                employeeId: (r) => <span className="whitespace-nowrap">{r.employeeId}</span>,
+                name: (r) => <span className="whitespace-nowrap">{r.name}</span>,
+              }
+            : {}),
           basicSalary: (r) => <span className="whitespace-nowrap">{inr(r.basicSalary)}</span>,
           ...(admin
             ? {}

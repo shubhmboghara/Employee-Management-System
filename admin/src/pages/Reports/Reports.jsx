@@ -10,27 +10,49 @@ export default function Reports(props) {
     [dept, department] = useState(""),
     [id, employee] = useState(""),
     [query, search] = useState("")
-  const earliest = props.employees
+  const earliest = (data.employees || [])
     .map((e) => e.joiningDate)
-    .concat(props.today)
+    .concat(data.today)
     .sort()[0]
   const { from, to } = ranges[type] ?? {
-    from: type === "attendance" ? props.today.slice(0, 7) + "-01" : earliest,
-    to: props.today,
+    from: type === "attendance" ? data.today.slice(0, 7) + "-01" : earliest,
+    to: data.today,
   }
   const setRange = (change) =>
     setRanges((previous) => ({ ...previous, [type]: { from, to, ...change } }))
   useEffect(() => {
+    let active = true
     getReports()
-      .then(set)
+      .then((fresh) => {
+        if (active) set(fresh)
+      })
       .catch((e) => props.notify(e.message))
-  }, [])
+    return () => {
+      active = false
+    }
+  }, [
+    props.employees,
+    props.attendance,
+    props.leaves,
+    props.salary,
+    props.tasks,
+    props.holidays,
+    props.settings,
+    props.today,
+  ])
+  const validRange = Boolean(from && to && from <= to)
   const valid =
-    from &&
-    to &&
-    from <= to &&
-    (type !== "attendance" || Date.parse(to) - Date.parse(from) <= 366 * 86400000)
+    validRange && (type !== "attendance" || Date.parse(to) - Date.parse(from) < 366 * 86400000)
+  const visibleEmployees = data.employees.filter((e) => !dept || e.department?._id === dept)
   const rows = valid ? reportRows(data, type, from, to, dept, id, query) : []
+  const noteMap = {
+    employees: "Filtered by joining date",
+    departments: "Filtered by joining date",
+    tasks: "Filtered by deadline",
+    leaves: "Filtered by date overlap",
+    salary: "Filtered by payroll month",
+    attendance: "Filtered by attendance date (max 366 days)",
+  }
   return (
     <>
       <div className="tools">
@@ -54,7 +76,13 @@ export default function Reports(props) {
         </label>
         <label>
           Department
-          <select onChange={(e) => department(e.target.value)}>
+          <select
+            value={dept}
+            onChange={(e) => {
+              department(e.target.value)
+              employee("")
+            }}
+          >
             <option value="">All</option>
             {data.departments.map((d) => (
               <option key={d._id} value={d._id}>
@@ -65,9 +93,9 @@ export default function Reports(props) {
         </label>
         <label>
           Employee
-          <select onChange={(e) => employee(e.target.value)}>
+          <select value={id} onChange={(e) => employee(e.target.value)}>
             <option value="">All</option>
-            {data.employees.map((d) => (
+            {visibleEmployees.map((d) => (
               <option key={d._id} value={d._id}>
                 {d.name}
               </option>
@@ -77,7 +105,8 @@ export default function Reports(props) {
         <label>
           Search
           <input
-            placeholder="Search name, ID, department…"
+            value={query}
+            placeholder="Search name, ID, team…"
             onChange={(e) => search(e.target.value)}
           />
         </label>
@@ -88,17 +117,11 @@ export default function Reports(props) {
           Print
         </button>
       </div>
-      <section className="panel overflow-auto">
+      <section className="panel report-panel overflow-auto">
         <h2>
           {label(type)} · {formatDate(from)} – {formatDate(to)}
         </h2>
-        <p>
-          {type === "departments" || type === "employees"
-            ? "Filtered by joining date"
-            : type === "tasks"
-              ? "Filtered by deadline"
-              : ""}
-        </p>
+        <p>{noteMap[type] || ""}</p>
         {rows.length ? (
           <table>
             <thead>
@@ -112,7 +135,10 @@ export default function Reports(props) {
               {rows.map((r, i) => (
                 <tr key={i}>
                   {Object.entries(r).map(([k, v], j) => (
-                    <td key={j} className="whitespace-nowrap">
+                    <td
+                      key={j}
+                      className={k === "title" ? "min-w-48 whitespace-normal" : "whitespace-nowrap"}
+                    >
                       {["date", "joiningDate", "start", "end", "deadline"].includes(k)
                         ? formatDate(v)
                         : k === "month"
@@ -126,9 +152,11 @@ export default function Reports(props) {
           </table>
         ) : (
           <p>
-            {valid
-              ? "No matching records"
-              : "Check dates. Attendance range must be within one year."}
+            {!validRange
+              ? "Check dates. End date must be on or after start date."
+              : !valid
+                ? "Attendance range must be within 366 days."
+                : "No matching records"}
           </p>
         )}
       </section>

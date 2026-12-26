@@ -45,6 +45,7 @@ export const getDashboardService = async (body, user) => {
     const fullEmployees = can("employees")
     const needEmployees = [
       "employees",
+      "directory",
       "attendance",
       "leaves",
       "salary",
@@ -59,6 +60,10 @@ export const getDashboardService = async (body, user) => {
         : []
     data.departments = needDirectory ? await Department.find().sort("name") : []
     data.designations = needDirectory ? await Designation.find().sort("name") : []
+  } else if (data.settings) {
+    const s = data.settings.toObject?.() ?? { ...data.settings }
+    delete s.sequence
+    data.settings = s
   }
   if (admin && user.isSuperAdmin) data.admins = await getAdminsService()
   for (const [key, Model] of Object.entries(collections)) {
@@ -74,7 +79,7 @@ export const getDashboardService = async (body, user) => {
         category: "leave",
         read: false,
         synthetic: true,
-        link: "/leaves",
+        link: can("leaves") ? "/leaves" : can("reports") ? "/reports" : "/",
         createdAt: lv.updatedAt || lv.createdAt,
         message: "Pending leave • " + (lv.employee?.name || "Employee") + " (" + lv.days + "d)",
       })
@@ -84,7 +89,7 @@ export const getDashboardService = async (body, user) => {
         category: "task",
         read: false,
         synthetic: true,
-        link: "/tasks",
+        link: can("tasks") ? "/tasks" : can("reports") ? "/reports" : "/",
         createdAt: tk.updatedAt || tk.createdAt,
         message: "Overdue task • " + tk.title + " (" + (tk.employee?.name || "Unassigned") + ")",
       })
@@ -99,8 +104,9 @@ export const getDashboardService = async (body, user) => {
         createdAt: h.createdAt || h.date,
         message: "Upcoming holiday • " + h.title + " (" + h.date + ")",
       })
-    data.notifications = [...liveAlerts, ...data.notifications].sort((a, b) =>
-      String(b.createdAt || "").localeCompare(String(a.createdAt || "")),
+    const ts = (v) => (v ? new Date(v).getTime() || 0 : 0)
+    data.notifications = [...liveAlerts, ...data.notifications].sort(
+      (a, b) => ts(b.createdAt) - ts(a.createdAt),
     )
   }
   return data

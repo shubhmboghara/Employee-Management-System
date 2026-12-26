@@ -15,7 +15,7 @@ export function hours(row) {
 }
 export function officeClosure(date, settings, holidays) {
   if (holidays.some((h) => h.date === date)) return "Holiday"
-  if (settings.weeklyOff.split(",").includes(String(new Date(date).getUTCDay())))
+  if ((settings?.weeklyOff || "0").split(",").includes(String(new Date(date).getUTCDay())))
     return "Weekly Off"
   return ""
 }
@@ -24,10 +24,9 @@ export function attendanceRows(
   start,
   end,
 ) {
+  if (!start || !end) return attendance
   const rows = attendance.filter((r) => r.date >= start && r.date <= end)
   const taken = new Set(rows.map((r) => r.date + r.employee._id))
-
-  if (!start || !end) return rows
   for (let day = new Date(start); day <= new Date(end); day.setUTCDate(day.getUTCDate() + 1)) {
     const date = day.toISOString().slice(0, 10)
     const status =

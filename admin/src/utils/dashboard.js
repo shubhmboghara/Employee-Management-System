@@ -22,7 +22,7 @@ export function summary(props) {
   const weekly = Array.from({ length: 7 }, (_, i) => daily(previous(today, 6 - i)))
   const distribution = departments.map((d) => ({
     name: d.name,
-    value: employees.filter((e) => e.department._id === d._id).length,
+    value: employees.filter((e) => e.department?._id === d._id).length,
   }))
   const monthly = Array.from({ length: 6 }, (_, i) => {
     const month = monthAt(today, 5 - i)

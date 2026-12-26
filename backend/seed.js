@@ -66,6 +66,22 @@ try {
       "Nikhil Shah",
     ]
     await Settings.create({ _id: "office", sequence: names.length })
+    const holidays = [
+      { title: "Republic Day", date: "2026-01-26" },
+      { title: "Holi", date: "2026-03-04" },
+      { title: "Independence Day", date: "2026-08-15" },
+      { title: "Gandhi Jayanti", date: "2026-10-02" },
+      { title: "Diwali", date: "2026-11-08" },
+      { title: "Christmas Day", date: "2026-12-25" },
+      { title: "New Year's Day", date: "2027-01-01" },
+      { title: "Republic Day", date: "2027-01-26" },
+      { title: "Holi", date: "2027-03-22" },
+      { title: "Independence Day", date: "2027-08-15" },
+      { title: "Gandhi Jayanti", date: "2027-10-02" },
+      { title: "Diwali", date: "2027-10-29" },
+      { title: "Christmas Day", date: "2027-12-25" },
+    ]
+    const holidayDates = new Set(holidays.map((h) => h.date))
     for (const [i, name] of names.entries()) {
       const team = i % 5
       const basicSalary = 25000 + i * 1500
@@ -93,7 +109,12 @@ try {
       const logs = []
       for (let j = 0; j < 35; j++) {
         const day = shift(date, -j)
-        if (!new Date(day).getUTCDay() || (i + j * 2) % 9 === 0 || (!j && [0, 4].includes(i)))
+        if (
+          !new Date(day).getUTCDay() ||
+          holidayDates.has(day) ||
+          (i + j * 2) % 9 === 0 ||
+          (!j && [0, 4].includes(i))
+        )
           continue
         const late = (i + j) % 5 === 0
         logs.push({
@@ -106,7 +127,8 @@ try {
       }
       await Attendance.insertMany(logs)
       if (i < 5) {
-        const start = i === 4 ? date : shift(date, i + 2)
+        const isApprovedToday = i === 4 && !holidayDates.has(date)
+        const start = isApprovedToday ? date : shift(date, i + 2)
         const reasons = [
           "Family function out of town",
           "Routine dental appointment",
@@ -121,9 +143,9 @@ try {
           end: start,
           days: 1,
           reason: reasons[i],
-          status: i === 4 ? "Approved" : "Pending",
+          status: isApprovedToday ? "Approved" : "Pending",
         })
-        if (i === 4)
+        if (isApprovedToday)
           await Attendance.create({ employee, date, status: "On Leave", leave: leave.id })
       }
       for (let j = 0; j < 6; j++) {
@@ -197,21 +219,6 @@ try {
         message: "The new design and engineering books are available at reception.",
       },
     ])
-    const holidays = [
-      { title: "Republic Day", date: "2026-01-26" },
-      { title: "Holi", date: "2026-03-04" },
-      { title: "Independence Day", date: "2026-08-15" },
-      { title: "Gandhi Jayanti", date: "2026-10-02" },
-      { title: "Diwali", date: "2026-11-08" },
-      { title: "Christmas Day", date: "2026-12-25" },
-      { title: "New Year's Day", date: "2027-01-01" },
-      { title: "Republic Day", date: "2027-01-26" },
-      { title: "Holi", date: "2027-03-22" },
-      { title: "Independence Day", date: "2027-08-15" },
-      { title: "Gandhi Jayanti", date: "2027-10-02" },
-      { title: "Diwali", date: "2027-10-29" },
-      { title: "Christmas Day", date: "2027-12-25" },
-    ]
     for (const h of holidays)
       await Holiday.findOneAndUpdate({ date: h.date }, { $setOnInsert: h }, { upsert: true })
   })

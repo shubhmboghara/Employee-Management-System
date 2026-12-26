@@ -1019,3 +1019,37 @@
     }
   }
 }
+
+.overlay {
+  border-radius: 0;
+}
+label:has(button[aria-label="Toggle password"]) input {
+  padding-right: 48px;
+}
+tbody tr:hover td:last-child {
+  background: inherit;
+}
+@media (max-width: 640px) {
+  .table-sticky th:last-child,
+  .table-sticky td:last-child {
+    position: static;
+    box-shadow: none;
+  }
+}
+@media (max-width: 560px) {
+  header {
+    height: 62px;
+  }
+}
+@media print {
+  body {
+    overflow: visible !important;
+  }
+  .panel,
+  .report-panel {
+    overflow: visible !important;
+  }
+  [role="status"] {
+    display: none !important;
+  }
+}

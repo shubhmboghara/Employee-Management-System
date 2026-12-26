@@ -60,9 +60,10 @@ export function reportRows(data, type, from, to, department, employee, query) {
         status: row.status,
       })
   }
-  const matched = output.filter((r) =>
-    Object.values(r).join(" ").toLowerCase().includes(query.toLowerCase()),
-  )
+  const q = String(query || "").trim().toLowerCase()
+  const matched = q
+    ? output.filter((r) => Object.values(r).join(" ").toLowerCase().includes(q))
+    : output
   if (type !== "departments") return matched
   return [...new Set(matched.map((r) => r.department))].map((name) => ({
     department: name,
@@ -70,20 +71,26 @@ export function reportRows(data, type, from, to, department, employee, query) {
     active: matched.filter((r) => r.department === name && r.status === "Active").length,
   }))
 }
+const csvHeader = (key) =>
+  key === "employeeId"
+    ? "Employee ID"
+    : key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase())
 export function exportCsv(type, rows) {
   if (!rows.length) return
   const escape = (value) =>
     '"' +
-    String(value)
-      .replace(/^([\s]*[=+@-])/, "'$1")
+    String(value ?? "")
+      .replace(/^([\s]*[=+@|\-\t\r])/, "'$1")
       .replaceAll('"', '""') +
     '"'
-  const csv = [Object.keys(rows[0]), ...rows.map(Object.values)]
+  const csv = [Object.keys(rows[0]).map(csvHeader), ...rows.map(Object.values)]
     .map((row) => row.map(escape).join(","))
     .join("\r\n")
   const link = document.createElement("a")
   link.href = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }))
   link.download = type + ".csv"
+  document.body.appendChild(link)
   link.click()
+  link.remove()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }

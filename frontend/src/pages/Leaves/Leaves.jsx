@@ -1,6 +1,6 @@
 import { leaves, balances } from "../../api/leaveApi"
 import Table, { badge, formatDate } from "../../components/Table/Table"
-export const applyLeave = (edit, remaining) => {
+export const applyLeave = (edit, remaining, today) => {
   const bal = remaining?.[0]
   return edit({
     title: "Apply for leave",
@@ -13,12 +13,16 @@ export const applyLeave = (edit, remaining) => {
       "end:date",
       "reason:textarea",
     ],
-    validate: (data) => (data.end < data.start ? "End date must be on or after start date" : ""),
+    minDate: today,
+    validate: (data) => {
+      if (today && data.start < today) return "Start date cannot be in the past"
+      return data.end < data.start ? "End date must be on or after start date" : ""
+    },
     action: "Submit request",
     submit: leaves.create,
   })
 }
-export default function Leaves({ admin, edit, leaves: rows, balances: remaining }) {
+export default function Leaves({ admin, edit, leaves: rows, balances: remaining, today }) {
   function decide(row, status) {
     edit({
       title: status + " · " + (row.employee?.name || "Employee"),
@@ -32,7 +36,11 @@ export default function Leaves({ admin, edit, leaves: rows, balances: remaining 
       <div className="row">
         <h2>Requests</h2>
         {!admin && (
-          <button type="button" className="primary" onClick={() => applyLeave(edit, remaining)}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => applyLeave(edit, remaining, today)}
+          >
             + Apply leave
           </button>
         )}
@@ -86,7 +94,21 @@ export default function Leaves({ admin, edit, leaves: rows, balances: remaining 
                       title: "Leave balance · " + (r.employee?.name || ""),
                       initial: r,
                       fields: ["casual:number", "sick:number", "paid:number"],
-                      submit: (data) => balances.update(r.employee._id, data),
+                      numberMax: 365,
+                      validate: (data) => {
+                        for (const k of ["casual", "sick", "paid"]) {
+                          const v = Number(data[k])
+                          if (!Number.isInteger(v) || v < 0 || v > 365)
+                            return "Balances must be whole days between 0 and 365"
+                        }
+                        return ""
+                      },
+                      submit: (data) =>
+                        balances.update(r.employee._id, {
+                          casual: Number(data.casual),
+                          sick: Number(data.sick),
+                          paid: Number(data.paid),
+                        }),
                     })
                   }
                 >

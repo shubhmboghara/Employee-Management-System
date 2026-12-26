@@ -7,7 +7,19 @@ import routes from "./routes/index.js"
 import ApiError from "./utils/ApiError.js"
 const app = express()
 app.disable("x-powered-by")
-if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY === "true" ? 1 : process.env.TRUST_PROXY)
+if (process.env.TRUST_PROXY !== undefined && process.env.TRUST_PROXY !== "") {
+  const raw = process.env.TRUST_PROXY.trim().toLowerCase()
+  app.set(
+    "trust proxy",
+    raw === "true"
+      ? true
+      : raw === "false"
+        ? false
+        : /^\d+$/.test(raw)
+          ? Number(raw)
+          : process.env.TRUST_PROXY.trim(),
+  )
+}
 const origins = (process.env.corsOrigin || "")
   .split(",")
   .map((url) => url.trim())
@@ -58,17 +70,20 @@ app.use("/api", routes)
 app.use((req, res, next) => next(new ApiError(404, "Route unavailable")))
 app.use((error, req, res, next) => {
   const duplicate = error.code === 11000
-  const invalid = ["ValidationError", "CastError", "MulterError", "SyntaxError"].includes(
-    error.name,
-  )
-  const status = duplicate ? 409 : invalid ? 400 : error.statusCode || 500
+  const parseError = error.name === "SyntaxError" && error.type === "entity.parse.failed"
+  const tooLarge = error.type === "entity.too.large" || error.status === 413
+  const invalid =
+    parseError || ["ValidationError", "CastError", "MulterError"].includes(error.name)
+  const status = duplicate ? 409 : tooLarge ? 413 : invalid ? 400 : error.statusCode || 500
   const message = duplicate
     ? "Record already exists"
-    : invalid
-      ? "Invalid field or file size"
-      : error instanceof ApiError
-        ? error.message
-        : "Unable to process request"
+    : tooLarge
+      ? "Request payload too large"
+      : invalid
+        ? "Invalid field or file size"
+        : error instanceof ApiError
+          ? error.message
+          : "Unable to process request"
   if (status === 500) console.error(req.method, req.path, error.name, error.code, error.message)
   res.status(status).json({ success: false, statusCode: status, message })
 })

@@ -43,7 +43,7 @@ export function PermissionPicker({ initial = [], action = "Save permissions", on
         ))}
       </div>
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy} className="primary hover-lift">
+      <button type="submit" disabled={busy} className="primary hover-lift">
         {busy ? "Saving…" : action}
       </button>
     </form>
@@ -53,11 +53,19 @@ export default function Admins({ admins = [], edit, run }) {
   return (
     <Table
       stickyActions
-      rows={admins.map((a) => ({ ...a, status: a.active ? "Active" : "Inactive" }))}
+      searchKeys={["name", "email", "roleLabel", "permLabel", "status"]}
+      rows={admins.map((a) => ({
+        ...a,
+        roleLabel: a.isSuperAdmin ? "Super Admin" : "Admin",
+        permLabel: a.isSuperAdmin
+          ? "Full access"
+          : (a.permissions || []).map((p) => PERMISSION_LABELS[p] || p).join(" "),
+        status: a.active ? "Active" : "Inactive",
+      }))}
       columns={{
         name: person,
         email: null,
-        role: (a) => badge(a.isSuperAdmin ? "Super Admin" : "Admin"),
+        role: (a) => badge(a.roleLabel),
         permissions: (a) =>
           a.isSuperAdmin ? (
             badge("Full access")

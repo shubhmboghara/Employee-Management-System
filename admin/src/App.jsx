@@ -1,5 +1,5 @@
 import Skeleton from "./components/Skeleton/Skeleton"
-import { useEffect, useState, lazy, Suspense } from "react"
+import { useEffect, useState, useRef, lazy, Suspense } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { Routes, Route, Navigate, useLocation } from "react-router-dom"
 import { motion } from "framer-motion"
@@ -47,32 +47,51 @@ export default function App() {
   const [state, set] = useState("loading"),
     [open, show] = useState(false),
     [compact, collapse] = useState(false),
-    [toast, notify] = useState(""),
-    [modal, edit] = useState(null)
+    [toast, setToast] = useState({ id: 0, text: "" }),
+    [modal, setModal] = useState(null)
+  const loadSeq = useRef(0)
+  const modalSeq = useRef(0)
+  const notify = (text) => setToast((prev) => ({ id: prev.id + 1, text: String(text || "") }))
+  const edit = (next) => setModal(next ? { ...next, _key: ++modalSeq.current } : null)
   async function load() {
-    dispatch(loaded(await getDashboard()))
+    const seq = ++loadSeq.current
+    const payload = await getDashboard()
+    if (seq !== loadSeq.current) return
+    dispatch(loaded(payload))
     set("ready")
   }
   useEffect(() => {
-    document.documentElement.classList.remove("dark")
-    localStorage.removeItem("theme")
-  }, [])
-  useEffect(() => {
     refresh()
       .then((user) => (user.role === "Admin" ? load() : set("login")))
-      .catch((e) => set([401, 403].includes(e.response?.status) ? "login" : "error"))
+      .catch((e) => set([401, 403].includes(e.status ?? e.response?.status) ? "login" : "error"))
   }, [])
   useEffect(() => {
     if (state !== "ready") return
     const timer = setInterval(() => {
       if (!document.hidden) load().catch(() => notify("Refresh failed"))
     }, 60000)
-    return () => clearInterval(timer)
+    const onVisible = () => {
+      if (!document.hidden) load().catch(() => {})
+    }
+    const onResize = () => {
+      if (innerWidth >= 1024) show(false)
+    }
+    document.addEventListener("visibilitychange", onVisible)
+    window.addEventListener("resize", onResize)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", onVisible)
+      window.removeEventListener("resize", onResize)
+    }
   }, [state])
   useEffect(() => {
-    const t = setTimeout(() => notify(""), 3500)
+    if (!toast.text) return
+    const t = setTimeout(
+      () => setToast((prev) => (prev.id === toast.id ? { id: prev.id, text: "" } : prev)),
+      3500,
+    )
     return () => clearTimeout(t)
-  }, [toast])
+  }, [toast.id, toast.text])
   if (state === "login")
     return (
       <Suspense fallback={<Skeleton path="/login" />}>
@@ -109,9 +128,9 @@ export default function App() {
   const close = () => edit(null)
   async function run(operation, message = "Changes saved", reload = true) {
     try {
-      await operation()
+      const result = await operation()
       close()
-      notify(message)
+      notify(result?.warning || message)
       if (reload) await load()
     } catch (e) {
       notify(e.message)
@@ -140,9 +159,13 @@ export default function App() {
             notifications
               .update(id, {})
               .then(load)
-              .catch(() => {})
+              .catch((e) => notify(e.message))
           }
-          readAll={() => markAllRead().then(load).catch(() => {})}
+          readAll={() =>
+            markAllRead()
+              .then(load)
+              .catch((e) => notify(e.message))
+          }
           toggle={() => (innerWidth >= 1024 ? collapse(!compact) : show(!open))}
         />
         <motion.main
@@ -176,9 +199,10 @@ export default function App() {
         </motion.main>
       </div>
       {modal && (
-        <Modal title={modal.title} close={close}>
+        <Modal key={modal._key} title={modal.title} close={close}>
           {modal.content || (
             <Form
+              key={modal._key}
               {...modal}
               onCancel={close}
               submit={(values) => run(() => modal.submit(values), modal.message, modal.reload)}
@@ -186,7 +210,7 @@ export default function App() {
           )}
         </Modal>
       )}
-      {toast && <div role="status">{toast}</div>}
+      {toast.text && <div role="status">{toast.text}</div>}
     </div>
   )
 }

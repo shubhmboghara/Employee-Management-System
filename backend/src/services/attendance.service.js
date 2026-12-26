@@ -2,22 +2,30 @@ import { Attendance, Holiday, Leave, LeaveBalance, Notification, User } from "..
 import { transaction } from "../config/db.js"
 import { check, found, pick } from "../utils/check.js"
 import { clock, today, validDate, shift, hours } from "../utils/date.js"
-import { office, employeeById } from "./employee.service.js"
+import { office, employeeById, employeeRecordById } from "./employee.service.js"
 import { hasPermission } from "../middleware/auth.middleware.js"
+import { sendEmail, sendBulkEmail } from "./mail.service.js"
+const clip = (s) => String(s || "").slice(0, 500)
 export const own = (user) => (user.role === "Admin" ? {} : { employee: user.id })
 export const listRecords = (Model, user) =>
   Model.find(own(user))
     .populate("employee", "name employeeId department image")
-    .sort(Model.modelName === "Salary" ? { month: -1, createdAt: -1 } : { createdAt: -1 })
+    .sort(
+      Model.modelName === "Salary"
+        ? { month: -1, createdAt: -1 }
+        : Model.modelName === "Attendance"
+          ? { date: -1, createdAt: -1 }
+          : { createdAt: -1 },
+    )
     .lean()
 const onDuty = (user) =>
   check(user.role === "Employee" && user.joiningDate <= today(), "Employee access required", 403)
 export const checkInService = (body, user) =>
   transaction(async () => {
     onDuty(user)
-    const date = today(),
-      settings = await office(),
-      checkIn = new Date()
+    const checkIn = new Date(),
+      date = today(checkIn),
+      settings = await office()
     check(
       !settings.weeklyOff.split(",").includes(String(new Date(date).getUTCDay())) &&
         !(await Holiday.exists({ date })),
@@ -25,7 +33,13 @@ export const checkInService = (body, user) =>
     )
     const existing = await Attendance.findOne({ employee: user.id, date })
     check(!existing?.leave && existing?.status !== "On Leave", "You are on approved leave today", 409)
-    check(!existing, "Already checked in today", 409)
+    check(
+      !existing,
+      existing?.checkIn
+        ? "Already checked in today"
+        : "Attendance already recorded for today (" + existing?.status + ")",
+      409,
+    )
     return Attendance.create({
       employee: user.id,
       date,
@@ -34,7 +48,7 @@ export const checkInService = (body, user) =>
     })
   })
 export const checkOutService = async (body, user) => {
-  onDuty(user)
+  check(user.role === "Employee" || user.employeeId, "Employee access required", 403)
   const entry = await Attendance.findOne({
     employee: user.id,
     checkIn: { $gte: new Date(Date.now() - 86400000) },
@@ -49,16 +63,16 @@ export const checkOutService = async (body, user) => {
   const shiftMinutes = minutes(settings.endTime) - minutes(settings.startTime)
   // Never label a 0-hour / accidental same-minute checkout (< 3 min) as Half Day
   const half = worked >= 0.05 && worked * 120 < shiftMinutes
-  return found(
-    await Attendance.findOneAndUpdate(
-      { _id: entry.id, checkOut: null },
-      { checkOut, status: half ? "Half Day" : entry.status },
-      { returnDocument: "after" },
-    ),
+  const updated = await Attendance.findOneAndUpdate(
+    { _id: entry.id, checkOut: null },
+    { checkOut, status: half ? "Half Day" : entry.status },
+    { returnDocument: "after" },
   )
+  check(updated, "Already checked out", 409)
+  return updated
 }
 export const correctService = async ({ employee, date, status, reason, startTime, endTime }) => {
-  const user = await employeeById(employee, false)
+  const user = await employeeRecordById(employee, false)
   check(
     validDate(date) && date >= user.joiningDate && date <= today() && status !== "On Leave",
     "Invalid correction",
@@ -73,14 +87,43 @@ export const correctService = async ({ employee, date, status, reason, startTime
   const existing = await Attendance.findOne({ employee, date })
   check(!existing?.leave && existing?.status !== "On Leave", "Approved leave takes precedence", 409)
   const stamp = (time) => (working ? new Date(date + "T" + time + ":00+05:30") : null)
-  return Attendance.findOneAndUpdate(
+  const saved = await Attendance.findOneAndUpdate(
     { employee, date, leave: null },
     { employee, date, status, reason, checkIn: stamp(startTime), checkOut: stamp(endTime) },
     { returnDocument: "after", upsert: true, runValidators: true },
   )
+  await sendEmail({
+    to: user.email,
+    subject: "EMS • Attendance updated for " + date,
+    text:
+      "Hi " +
+      user.name +
+      ",\n\nYour attendance for " +
+      date +
+      " was updated by an administrator.\nStatus: " +
+      status +
+      (working ? "\nCheck-in: " + startTime + " IST\nCheck-out: " + endTime + " IST" : "") +
+      "\nReason: " +
+      reason.trim(),
+  })
+  return saved
 }
-export const applyService = ({ type, start, end, reason }, user) =>
-  transaction(async () => {
+const checkNotAllClosed = async (start, end, days, status = 400) => {
+  const dates = Array.from({ length: days }, (_, i) => shift(start, i))
+  const settings = await office()
+  const holidays = await Holiday.find({ date: { $gte: start, $lte: end } }).select("date").lean()
+  const holidaySet = new Set(holidays.map((h) => h.date))
+  if (days === 1 && holidaySet.has(start))
+    check(false, "Selected date is a company holiday", status)
+  const offDays = new Set((settings.weeklyOff || "").split(",").filter(Boolean))
+  const hasWorking = dates.some(
+    (d) => !holidaySet.has(d) && !offDays.has(String(new Date(d + "T00:00:00Z").getUTCDay())),
+  )
+  check(hasWorking, "Selected dates fall on holidays or weekly offs", status)
+}
+export const applyService = async ({ type, start, end, reason }, user) => {
+  let adminEmails = []
+  const leave = await transaction(async () => {
     onDuty(user)
     check(
       validDate(start) && validDate(end) && start >= today() && end >= start,
@@ -88,6 +131,7 @@ export const applyService = ({ type, start, end, reason }, user) =>
     )
     const days = (Date.parse(end) - Date.parse(start)) / 86400000 + 1
     check(days <= 366, "Maximum 366 days per request")
+    await checkNotAllClosed(start, end, days, 400)
     found(await LeaveBalance.findOneAndUpdate({ employee: user.id }, { $inc: { revision: 1 } }))
     check(
       !(await Leave.exists({
@@ -99,25 +143,50 @@ export const applyService = ({ type, start, end, reason }, user) =>
       "Overlapping request",
       409,
     )
-    const leave = await Leave.create({ employee: user.id, type, start, end, reason, days })
+    const created = await Leave.create({ employee: user.id, type, start, end, reason, days })
     const admins = await User.find({
       role: "Admin",
       active: true,
       $or: [{ isSuperAdmin: true }, { permissions: "leaves" }],
-    }).select("_id")
+    }).select("_id email")
+    adminEmails = admins.map((a) => a.email)
     if (admins.length)
       await Notification.insertMany(
         admins.map((a) => ({
           employee: a.id,
           category: "leave",
-          message: "Leave request • " + user.name + " (" + type + " from " + start + ")",
+          message: clip("Leave request • " + user.name + " (" + type + " from " + start + ")"),
         })),
       )
-    return leave
+    return created
   })
-export const decideService = ({ status, feedback }, user, id) =>
-  transaction(async () => {
-    const admin = user.role === "Admin"
+  if (adminEmails.length)
+    await sendBulkEmail(adminEmails, {
+      subject: "EMS • Leave request from " + user.name,
+      text:
+        user.name +
+        " (" +
+        (user.employeeId || "") +
+        ") requested " +
+        type +
+        " from " +
+        start +
+        " to " +
+        end +
+        " (" +
+        leave.days +
+        " day(s)).\nReason: " +
+        reason,
+    })
+  return leave
+}
+export const decideService = async ({ status, feedback }, user, id) => {
+  const admin = user.role === "Admin"
+  const cleanFeedback = typeof feedback === "string" ? feedback.trim() : ""
+  let targetEmail = "",
+    targetName = "",
+    adminEmails = []
+  const leave = await transaction(async () => {
     check(
       admin
         ? hasPermission(user, "leaves") && ["Approved", "Rejected"].includes(status)
@@ -125,17 +194,28 @@ export const decideService = ({ status, feedback }, user, id) =>
       admin && !hasPermission(user, "leaves") ? "Permission denied" : "Not permitted",
       403,
     )
-    if (status === "Rejected")
-      check(typeof feedback === "string" && feedback.trim(), "Enter a rejection reason")
-    const leave = await Leave.findOneAndUpdate(
+    if (status === "Rejected") check(cleanFeedback, "Enter a rejection reason")
+    if (admin) {
+      const target = await Leave.findOne({ _id: id, status: "Pending" }).select("employee")
+      if (target)
+        check(
+          String(target.employee) !== String(user.id),
+          "Cannot decide your own leave request",
+          403,
+        )
+    }
+    const updated = await Leave.findOneAndUpdate(
       { _id: id, status: "Pending", ...own(user) },
-      { status, feedback: admin ? feedback : "" },
-      { returnDocument: "after" },
+      { status, feedback: admin ? cleanFeedback : "" },
+      { returnDocument: "after", runValidators: true },
     )
-    check(leave, "Pending leave unavailable", 409)
-    const { employee, type, start, days } = leave
+    check(updated, "Pending leave unavailable", 409)
+    const { employee, type, start, end, days } = updated
     if (status === "Approved") {
-      await employeeById(employee)
+      await checkNotAllClosed(start, end, days, 409)
+      const emp = await employeeRecordById(employee)
+      targetEmail = emp.email
+      targetName = emp.name
       const key = type.split(" ")[0].toLowerCase()
       if (key !== "unpaid") {
         const balance = await LeaveBalance.findOneAndUpdate(
@@ -153,34 +233,80 @@ export const decideService = ({ status, feedback }, user, id) =>
         })),
         { ordered: true },
       )
+    } else if (admin) {
+      const emp = await User.findById(employee).select("name email")
+      targetEmail = emp?.email || ""
+      targetName = emp?.name || ""
     }
     if (admin)
       await Notification.create({
         employee,
         category: "leave",
-        message: type + " from " + start + " • " + status + (feedback ? " — " + feedback : ""),
+        message: clip(
+          type + " from " + start + " • " + status + (cleanFeedback ? " — " + cleanFeedback : ""),
+        ),
       })
     else {
       const admins = await User.find({
         role: "Admin",
         active: true,
         $or: [{ isSuperAdmin: true }, { permissions: "leaves" }],
-      }).select("_id")
+      }).select("_id email")
+      adminEmails = admins.map((a) => a.email)
       if (admins.length)
         await Notification.insertMany(
           admins.map((a) => ({
             employee: a.id,
             category: "leave",
-            message: "Leave cancelled • " + user.name + " (" + type + " from " + start + ")",
+            message: clip("Leave cancelled • " + user.name + " (" + type + " from " + start + ")"),
           })),
         )
     }
-    return leave
+    return updated
   })
-export const balanceService = async (body, user, id) =>
-  found(
+  if (admin && targetEmail)
+    await sendEmail({
+      to: targetEmail,
+      subject: "EMS • Leave " + status + " (" + leave.start + ")",
+      text:
+        "Hi " +
+        targetName +
+        ",\n\nYour " +
+        leave.type +
+        " request from " +
+        leave.start +
+        " to " +
+        leave.end +
+        " (" +
+        leave.days +
+        " day(s)) was " +
+        status +
+        "." +
+        (cleanFeedback ? "\nFeedback: " + cleanFeedback : ""),
+    })
+  else if (!admin && adminEmails.length)
+    await sendBulkEmail(adminEmails, {
+      subject: "EMS • Leave cancelled by " + user.name,
+      text:
+        user.name +
+        " cancelled their pending " +
+        leave.type +
+        " request from " +
+        leave.start +
+        " to " +
+        leave.end +
+        ".",
+    })
+  return leave
+}
+export const balanceService = async (body, user, id) => {
+  for (const key of ["casual", "sick", "paid"])
+    check(body[key] === undefined || typeof body[key] !== "boolean", "Invalid " + key + " balance")
+  await employeeById(id, false)
+  return found(
     await LeaveBalance.findOneAndUpdate({ employee: id }, pick(body, "casual sick paid"), {
       returnDocument: "after",
       runValidators: true,
     }),
   )
+}

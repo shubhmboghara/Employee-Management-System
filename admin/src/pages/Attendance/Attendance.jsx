@@ -4,7 +4,10 @@ import { attendanceRows, time, hours, officeClosure } from "../../utils/attendan
 import Table, { badge, formatDate } from "../../components/Table/Table"
 export function Punch(props) {
   const { today, run, attendance } = props
-  const entry = attendance.find((r) => r.date === today)
+  const openShift = attendance.find(
+    (r) => r.checkIn && !r.checkOut && Date.now() - Date.parse(r.checkIn) < 86400000,
+  )
+  const entry = openShift || attendance.find((r) => r.date === today)
   const closure =
     props.user.joiningDate > today
       ? "Before joining date"
@@ -14,7 +17,11 @@ export function Punch(props) {
   return (
     <div className="row">
       <div>
-        <p>Today · {entry?.status || closure || "Not checked in"}</p>
+        <p>
+          {openShift && openShift.date !== today
+            ? "Open shift from " + formatDate(openShift.date)
+            : "Today · " + (entry?.status || closure || "Not checked in")}
+        </p>
         <h2>{hours(entry)} hours</h2>
         {entry?.checkIn && (
           <p>
@@ -53,12 +60,13 @@ export default function Attendance(props) {
     (r) => !dept || r.employee.department === dept || r.employee.department?._id === dept,
   )
   function correct(row) {
+    const validStatuses = ["Present", "Late", "Half Day", "Absent", "Holiday", "Weekly Off"]
     edit({
       title: "Correct attendance",
+      note: row ? row.employee?.name + " · " + formatDate(row.date) : undefined,
       fields: [
-        ["employee", employees],
-        "date:date",
-        ["status", ["Present", "Late", "Half Day", "Absent", "Holiday", "Weekly Off"]],
+        ...(row ? [] : [["employee", employees], "date:date"]),
+        ["status", validStatuses],
         "startTime:time:Check in:optional",
         "endTime:time:Check out:optional",
         "reason:textarea",
@@ -71,11 +79,15 @@ export default function Attendance(props) {
       initial: row
         ? {
             ...row,
+            status: validStatuses.includes(row.status) ? row.status : "",
             startTime: row.checkIn ? time(row.checkIn) : "",
             endTime: row.checkOut ? time(row.checkOut) : "",
           }
         : {},
-      submit: attendance.create,
+      submit: (data) =>
+        attendance.create(
+          row ? { ...data, employee: row.employee?._id, date: row.date } : data,
+        ),
     })
   }
   return (
@@ -106,7 +118,7 @@ export default function Attendance(props) {
                 if (e.target.value) set(e.target.value.slice(0, 7))
               }}
             />
-            <select aria-label="Department" onChange={(e) => filter(e.target.value)}>
+            <select aria-label="Department" value={dept} onChange={(e) => filter(e.target.value)}>
               <option value="">All departments</option>
               {departments.map((d) => (
                 <option key={d._id} value={d._id}>
@@ -126,12 +138,17 @@ export default function Attendance(props) {
             <p key={s}>{s}</p>
           ))}
           {Array.from({ length: days }, (_, i) => {
-            const row = rows.find((r) => Number(r.date.slice(-2)) === i + 1)
+            const row = rows.find(
+              (r) =>
+                Number(r.date.slice(-2)) === i + 1 &&
+                (r.date <= today || r.status === "On Leave" || r.status === "Holiday"),
+            )
             return (
               <div
                 key={i}
                 style={i === 0 ? { gridColumnStart: new Date(start).getUTCDay() + 1 } : {}}
                 className="py-2"
+                title={row?.status}
               >
                 {i + 1}
                 <div className="calendar">{row && badge(row.status)}</div>

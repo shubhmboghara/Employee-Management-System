@@ -10,7 +10,7 @@ export default function Notices(props) {
       title: (row ? "Edit " : "New ") + name,
       initial: row,
       fields: ["title", holiday ? "date:date" : "message:textarea"],
-      action: "Publish",
+      action: row ? "Save changes" : "Publish",
       submit: (data) => (row ? api.update(row._id, data) : api.create(data)),
     })
   return (

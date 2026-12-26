@@ -1,49 +1,151 @@
-import { Task, Notification } from "../models/index.js"
+import { Task, Notification, User } from "../models/index.js"
 import { transaction } from "../config/db.js"
 import { employeeById } from "./employee.service.js"
 import { pick, found, check } from "../utils/check.js"
 import { own } from "./attendance.service.js"
 import { hasPermission } from "../middleware/auth.middleware.js"
-export const saveTaskService = (body, user, id) =>
-  transaction(async () => {
-    const admin = user.role === "Admin"
+import { sendEmail, sendBulkEmail } from "./mail.service.js"
+const taskMsg = (title) => ("New task • " + title).slice(0, 500)
+const taskFilter = (id, employee, title) => ({
+  $or: [{ task: id }, { task: { $exists: false }, employee, message: taskMsg(title) }],
+})
+export const saveTaskService = async (body, user, id) => {
+  const admin = user.role === "Admin"
+  let previous = "",
+    prevTitle = "",
+    prevStatus = "",
+    changedFields = false,
+    newAssignee = null,
+    prevAssignee = null,
+    adminEmails = []
+  const saved = await transaction(async () => {
     if (admin) check(hasPermission(user, "tasks"), "Permission denied", 403)
     const task = id ? found(await Task.findOne({ _id: id, ...own(user) })) : new Task()
-    const previous = String(task.employee || "")
-    const prevTitle = task.title
+    previous = String(task.employee || "")
+    prevTitle = task.title
+    prevStatus = task.status
+    const prevDeadline = task.deadline
+    const prevPriority = task.priority
+    const prevDesc = task.description
     task.set(
       pick(
         body,
         admin ? "employee title description priority deadline status remarks" : "status remarks",
       ),
     )
-    const saved = await task.save()
-    if (String(saved.employee) !== previous) {
-      await employeeById(saved.employee)
-      if (previous)
+    const result = await task.save()
+    if (String(result.employee) !== previous) {
+      newAssignee = await employeeById(result.employee)
+      if (previous) {
+        prevAssignee = await User.findById(previous).select("name email")
         await Notification.deleteMany({
           employee: previous,
-          $or: [{ task: saved.id }, { message: "New task • " + prevTitle }],
+          ...taskFilter(result.id, previous, prevTitle),
         })
+      }
       await Notification.create({
-        employee: saved.employee,
-        task: saved.id,
+        employee: result.employee,
+        task: result.id,
         category: "task",
-        message: "New task • " + saved.title,
+        message: taskMsg(result.title),
       })
-    } else if (admin && prevTitle && saved.title !== prevTitle) {
-      await Notification.updateMany(
-        { employee: saved.employee, $or: [{ task: saved.id }, { message: "New task • " + prevTitle }] },
-        { message: "New task • " + saved.title },
-      )
+    } else if (admin) {
+      if (prevTitle && result.title !== prevTitle) {
+        await Notification.updateMany(
+          { employee: result.employee, ...taskFilter(result.id, result.employee, prevTitle) },
+          { message: taskMsg(result.title) },
+          { runValidators: true },
+        )
+      }
+      changedFields =
+        result.title !== prevTitle ||
+        result.deadline !== prevDeadline ||
+        result.priority !== prevPriority ||
+        result.description !== prevDesc
+      if (changedFields) newAssignee = await User.findById(result.employee).select("name email")
+    } else if (result.status === "Completed" && prevStatus !== "Completed") {
+      const admins = await User.find({
+        role: "Admin",
+        active: true,
+        $or: [{ isSuperAdmin: true }, { permissions: "tasks" }],
+      }).select("email")
+      adminEmails = admins.map((a) => a.email)
     }
-    return saved
+    return result
   })
-export const deleteTaskService = (body, user, id) =>
-  transaction(async () => {
-    const deleted = found(await Task.findByIdAndDelete(id))
-    await Notification.deleteMany({
-      $or: [{ task: id }, { employee: deleted.employee, message: "New task • " + deleted.title }],
+  if (newAssignee?.email && String(saved.employee) !== previous) {
+    await sendEmail({
+      to: newAssignee.email,
+      subject: "EMS • New task: " + saved.title,
+      text:
+        "Hi " +
+        newAssignee.name +
+        ",\n\nYou have been assigned a task:\nTitle: " +
+        saved.title +
+        "\nPriority: " +
+        saved.priority +
+        "\nDeadline: " +
+        saved.deadline +
+        (saved.description ? "\nDetails: " + saved.description : ""),
     })
-    return deleted
+    if (prevAssignee?.email)
+      await sendEmail({
+        to: prevAssignee.email,
+        subject: "EMS • Task reassigned: " + prevTitle,
+        text:
+          "Hi " +
+          prevAssignee.name +
+          ",\n\nThe task \"" +
+          prevTitle +
+          "\" has been reassigned to another team member.",
+      })
+  } else if (admin && changedFields && newAssignee?.email) {
+    await sendEmail({
+      to: newAssignee.email,
+      subject: "EMS • Task updated: " + saved.title,
+      text:
+        "Hi " +
+        newAssignee.name +
+        ",\n\nYour assigned task was updated:\nTitle: " +
+        saved.title +
+        "\nPriority: " +
+        saved.priority +
+        "\nDeadline: " +
+        saved.deadline +
+        "\nStatus: " +
+        saved.status,
+    })
+  } else if (!admin && adminEmails.length) {
+    await sendBulkEmail(adminEmails, {
+      subject: "EMS • Task completed: " + saved.title,
+      text:
+        user.name +
+        " marked \"" +
+        saved.title +
+        "\" as Completed." +
+        (saved.remarks ? "\nRemarks: " + saved.remarks : ""),
+    })
+  }
+  return saved
+}
+export const deleteTaskService = async (body, user, id) => {
+  let assignee = null
+  const deleted = await transaction(async () => {
+    const result = found(await Task.findByIdAndDelete(id))
+    assignee = await User.findById(result.employee).select("name email")
+    await Notification.deleteMany(taskFilter(id, result.employee, result.title))
+    return result
   })
+  if (assignee?.email && deleted.status !== "Completed")
+    await sendEmail({
+      to: assignee.email,
+      subject: "EMS • Task removed: " + deleted.title,
+      text:
+        "Hi " +
+        assignee.name +
+        ",\n\nThe task \"" +
+        deleted.title +
+        "\" has been removed by an administrator.",
+    })
+  return deleted
+}

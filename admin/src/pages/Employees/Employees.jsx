@@ -37,6 +37,9 @@ export function Photo({ id, run, notify }) {
 export function employeeForm({ edit, departments, designations }, row) {
   edit({
     title: row ? "Edit employee" : "Add employee",
+    note: row
+      ? "Changing an employee's email resets their password, revokes their session, and sends a new activation code."
+      : undefined,
     fields: [
       "name",
       "email:email",
@@ -65,7 +68,7 @@ export default function Employees(props) {
         </button>
       </div>
       <div className="tools">
-        <select aria-label="Department" onChange={(e) => set(e.target.value)}>
+        <select aria-label="Department" value={dept} onChange={(e) => set(e.target.value)}>
           <option value="">All departments</option>
           {departments.map((d) => (
             <option key={d._id} value={d._id}>
@@ -73,7 +76,7 @@ export default function Employees(props) {
             </option>
           ))}
         </select>
-        <select aria-label="Status" onChange={(e) => filter(e.target.value)}>
+        <select aria-label="Status" value={status} onChange={(e) => filter(e.target.value)}>
           <option value="">All statuses</option>
           <option>Active</option>
           <option>Inactive</option>
@@ -81,6 +84,7 @@ export default function Employees(props) {
       </div>
       <Table
         stickyActions
+        searchKeys={["employeeId", "name", "email", "phone", "department", "designation", "status"]}
         rows={employees
           .filter(
             (e) =>
@@ -105,7 +109,14 @@ export default function Employees(props) {
                   title: row.name,
                   content: (
                     <>
-                      <Photo id={row._id} run={run} notify={notify} />
+                      <div className="flex items-center gap-3 mb-4">
+                        {row.image ? (
+                          <img src={row.image} alt={row.name} className="w-12 h-12 rounded-full object-cover" />
+                        ) : (
+                          <b className="avatar w-12 h-12">{row.name[0]}</b>
+                        )}
+                        <Photo id={row._id} run={run} notify={notify} />
+                      </div>
                       <Details record={row} />
                     </>
                   ),

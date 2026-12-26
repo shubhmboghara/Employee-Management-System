@@ -1,4 +1,4 @@
-export const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10)
+export const today = (now = Date.now()) => new Date(+new Date(now) + 19800000).toISOString().slice(0, 10)
 export const validDate = (value) =>
   /^\d{4}-\d\d-\d\d$/.test(value) &&
   Number.isFinite(Date.parse(value)) &&

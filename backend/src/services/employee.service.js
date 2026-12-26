@@ -3,6 +3,7 @@ import { adminPermissions, defaultAdminPermissions } from "../models/fields.js"
 import { transaction } from "../config/db.js"
 import { check, pick, found } from "../utils/check.js"
 import { sendCode } from "./auth.service.js"
+import { appUrlForRole, sendEmail } from "./mail.service.js"
 import { today } from "../utils/date.js"
 export const getAllEmployeesService = () =>
   User.find({ role: "Employee" }).populate("department designation").sort({ createdAt: -1 }).lean()
@@ -18,8 +19,8 @@ const parsePermissions = (raw, fallback) => {
   )
   return list
 }
-export const promoteEmployeeService = (body, superAdmin, id) =>
-  transaction(async () => {
+export const promoteEmployeeService = async (body, superAdmin, id) => {
+  const updated = await transaction(async () => {
     const account = found(await User.findById(id))
     check(account.role === "Employee", "User is already an admin", 409)
     check(account.active, "Reactivate employee before promoting to admin")
@@ -36,8 +37,23 @@ export const promoteEmployeeService = (body, superAdmin, id) =>
     })
     return User.findById(id).populate("department designation")
   })
-export const updateAdminPermissionsService = (body, superAdmin, id) =>
-  transaction(async () => {
+  const modules = updated.permissions.length ? updated.permissions.join(", ") : "None"
+  await sendEmail({
+    to: updated.email,
+    subject: "EMS • Promoted to Admin",
+    text:
+      "Hi " +
+      updated.name +
+      ",\n\nYour account has been promoted to Admin with access to: " +
+      modules +
+      ".\nYour previous Employee session has been signed out. Sign in to the Admin Console at " +
+      appUrlForRole("Admin") +
+      "/login.",
+  })
+  return updated
+}
+export const updateAdminPermissionsService = async (body, superAdmin, id) => {
+  const updated = await transaction(async () => {
     check(body.permissions !== undefined, "permissions is required")
     const account = found(await User.findById(id))
     check(account.role === "Admin", "Promote employee to admin first")
@@ -51,8 +67,21 @@ export const updateAdminPermissionsService = (body, superAdmin, id) =>
     })
     return User.findById(id).populate("department designation")
   })
-export const demoteAdminService = (body, superAdmin, id) =>
-  transaction(async () => {
+  const modules = updated.permissions.length ? updated.permissions.join(", ") : "None"
+  await sendEmail({
+    to: updated.email,
+    subject: "EMS • Admin permissions updated",
+    text:
+      "Hi " +
+      updated.name +
+      ",\n\nYour Admin Console permissions were updated. Current modules: " +
+      modules +
+      ". Changes apply immediately.",
+  })
+  return updated
+}
+export const demoteAdminService = async (body, superAdmin, id) => {
+  const updated = await transaction(async () => {
     const account = found(await User.findById(id))
     check(account.role === "Admin", "User is not an admin", 409)
     check(!account.isSuperAdmin, "Cannot demote a super admin", 403)
@@ -72,8 +101,28 @@ export const demoteAdminService = (body, superAdmin, id) =>
     })
     return User.findById(id).populate("department designation")
   })
+  await sendEmail({
+    to: updated.email,
+    subject: "EMS • Admin access revoked",
+    text:
+      "Hi " +
+      updated.name +
+      ",\n\nYour Admin Console access has been revoked and your account has been restored to Employee. Sign in to the Employee Portal at " +
+      appUrlForRole("Employee") +
+      "/login.",
+  })
+  return updated
+}
 export const employeeById = async (id, active = true) =>
   found(await User.findOne({ _id: id, role: "Employee", ...(active ? { active: true } : {}) }))
+export const employeeRecordById = async (id, active = true) =>
+  found(
+    await User.findOne({
+      _id: id,
+      $or: [{ role: "Employee" }, { employeeId: { $exists: true, $ne: null } }],
+      ...(active ? { active: true } : {}),
+    }),
+  )
 export const office = () =>
   Settings.findByIdAndUpdate(
     "office",
@@ -102,6 +151,7 @@ const cleanOptional = (data) => {
   return data
 }
 export const createEmployeeService = async (body) => {
+  check(typeof body.basicSalary !== "boolean", "Invalid basicSalary")
   const user = await transaction(async () => {
     const counter = await Settings.findByIdAndUpdate(
       "office",
@@ -132,23 +182,66 @@ export const resendInviteService = async (body, admin, id) => {
   return { sent: true }
 }
 export const updateEmployeeService = async (body, admin, id) => {
+  check(body.basicSalary === undefined || typeof body.basicSalary !== "boolean", "Invalid basicSalary")
+  let needInvite = false,
+    previousEmail = "",
+    emailChanged = false,
+    deactivated = false,
+    reactivatedVerified = false
   const user = await transaction(async () => {
     const employee = await employeeById(id, false)
-    const previous = employee.email
+    previousEmail = employee.email
+    const wasActive = employee.active
     employee.set(cleanOptional(pick(body, fields + " active")))
     await assignments(employee)
-    if (previous !== employee.email) {
+    emailChanged = previousEmail !== employee.email
+    const reactivated = !wasActive && employee.active
+    deactivated = wasActive && !employee.active
+    if (emailChanged) {
       employee.verified = false
       employee.password = null
     }
-    if (!employee.active || !employee.verified) {
+    if (!employee.active || emailChanged) {
       employee.session = null
       await OTP.deleteMany({ employee: id })
     }
+    if (employee.active && !employee.verified && (emailChanged || reactivated)) needInvite = true
+    if (reactivated && employee.verified && !emailChanged) reactivatedVerified = true
     await employee.save()
     return User.findById(id)
   })
-  if (!user.verified && user.active) {
+  if (emailChanged && previousEmail)
+    await sendEmail({
+      to: previousEmail,
+      subject: "EMS • Account email changed",
+      text:
+        "Hi " +
+        user.name +
+        ",\n\nThe email address for your EMS account was changed to " +
+        user.email +
+        " by an administrator. If this was unexpected, contact your administrator immediately.",
+    })
+  if (deactivated)
+    await sendEmail({
+      to: user.email,
+      subject: "EMS • Account deactivated",
+      text:
+        "Hi " +
+        user.name +
+        ",\n\nYour EMS account has been deactivated and active sessions were signed out. Contact your administrator if you need assistance.",
+    })
+  if (reactivatedVerified)
+    await sendEmail({
+      to: user.email,
+      subject: "EMS • Account reactivated",
+      text:
+        "Hi " +
+        user.name +
+        ",\n\nYour EMS account has been reactivated. You can sign in again at " +
+        appUrlForRole(user.role) +
+        "/login.",
+    })
+  if (needInvite) {
     let inviteSent = true
     await sendCode(user).catch(() => {
       inviteSent = false
@@ -180,14 +273,19 @@ export const photoService = async (body, user, id, file) => {
   form.append("folder", "/ems")
   form.append("useUniqueFileName", "false")
   form.append("transformation", JSON.stringify({ pre: "w-400,h-400" }))
-  const response = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
-    method: "POST",
-    signal: AbortSignal.timeout(10000),
-    headers: {
-      Authorization: "Basic " + Buffer.from(process.env.IMAGEKIT_PRIVATE_KEY + ":").toString("base64"),
-    },
-    body: form,
-  })
+  let response
+  try {
+    response = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
+      method: "POST",
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        Authorization: "Basic " + Buffer.from(process.env.IMAGEKIT_PRIVATE_KEY + ":").toString("base64"),
+      },
+      body: form,
+    })
+  } catch {
+    check(false, "Photo upload timed out or failed", 502)
+  }
   const result = await response.json().catch(() => null)
   check(response.ok && result?.url, "Photo upload failed", 502)
   let url
@@ -196,18 +294,45 @@ export const photoService = async (body, user, id, file) => {
   } catch {
     check(false, "Photo upload failed", 502)
   }
-  check(url.protocol === "https:", "Photo upload failed", 502)
+  check(
+    url.protocol === "https:" && (url.hostname === "ik.imagekit.io" || url.hostname.endsWith(".imagekit.io")),
+    "Photo upload failed",
+    502,
+  )
   url.searchParams.set("v", String(Date.now()))
   account.image = url.toString()
   return account.save()
 }
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 export const directoryService = (Model, key) => ({
   list: () => Model.find().sort("name"),
-  create: ({ name }) => Model.create({ name }),
-  update: async ({ name }, user, id) =>
-    found(
-      await Model.findByIdAndUpdate(id, { name }, { runValidators: true, returnDocument: "after" }),
-    ),
+  create: async ({ name }) => {
+    const trimmed = String(name || "").trim()
+    check(
+      !(await Model.exists({ name: new RegExp("^" + escapeRegex(trimmed) + "$", "i") })),
+      "Record already exists",
+      409,
+    )
+    return Model.create({ name: trimmed })
+  },
+  update: async ({ name }, user, id) => {
+    const trimmed = String(name || "").trim()
+    check(
+      !(await Model.exists({
+        _id: { $ne: id },
+        name: new RegExp("^" + escapeRegex(trimmed) + "$", "i"),
+      })),
+      "Record already exists",
+      409,
+    )
+    return found(
+      await Model.findByIdAndUpdate(
+        id,
+        { name: trimmed },
+        { runValidators: true, returnDocument: "after" },
+      ),
+    )
+  },
   remove: (body, user, id) =>
     transaction(async () => {
       check(!(await User.exists({ [key]: id })), "Assigned to an employee", 409)

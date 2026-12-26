@@ -1,10 +1,13 @@
 import { controller } from "./controller.js"
 import * as auth from "../services/auth.service.js"
-export const loginUserController = controller(auth.loginUserService, "email password")
-export const refreshController = controller((body, user, id, file, cookie) =>
-  auth.verifyService(cookie, true),
+export const loginUserController = controller(auth.loginUserService, "email password", 200, "auto")
+export const refreshController = controller(
+  (body, user, id, file, cookie) => auth.verifyService(cookie, true),
+  "",
+  200,
+  "auto",
 )
-export const logoutController = controller(auth.logoutService)
+export const logoutController = controller(auth.logoutService, "", 200, "auto")
 export const adminLoginController = controller(
   (body) => auth.loginUserService(body, "Admin"),
   "email password",

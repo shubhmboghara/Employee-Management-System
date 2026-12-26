@@ -67,7 +67,11 @@ export default function Settings({ user, settings, run }) {
         <section className="panel">
           <h2>Office hours · IST</h2>
           <p className="mb-5">Choose working hours and weekly off days.</p>
-          <OfficeHours settings={settings} run={run} />
+          <OfficeHours
+            key={[settings?.startTime, settings?.endTime, settings?.weeklyOff].join("|")}
+            settings={settings}
+            run={run}
+          />
         </section>
       )}
     </div>

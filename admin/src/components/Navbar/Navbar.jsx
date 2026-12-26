@@ -25,10 +25,12 @@ const iconFor = (cat) => {
 }
 export default function Navbar({ title, toggle, user, notifications, read, readAll, logout }) {
   const [menu, set] = useState("")
+  const [busyAll, setBusyAll] = useState(false)
+  const [brokenAvatar, setBrokenAvatar] = useState(false)
   const headerRef = useRef()
   const navigate = useNavigate()
-  const unreadCount = notifications.filter((n) => !n.read).length
-  const hasRealUnread = notifications.some((n) => !n.read && !n.synthetic)
+  const unreadCount = notifications.filter((n) => !n.read && !n.synthetic).length
+  const hasRealUnread = unreadCount > 0
   useEffect(() => {
     if (!menu) return
     const onClick = (e) => {
@@ -60,6 +62,8 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
           className="relative"
           onClick={() => set(menu === "alerts" ? "" : "alerts")}
           aria-label="Notifications"
+          aria-expanded={menu === "alerts"}
+          aria-haspopup="menu"
         >
           <FiBell />
           {unreadCount > 0 && (
@@ -68,8 +72,18 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
             </span>
           )}
         </button>
-        <button type="button" onClick={() => set(menu === "profile" ? "" : "profile")}>
-          {user.image ? <img src={user.image} alt="" /> : <b className="avatar">{user.name[0]}</b>}
+        <button
+          type="button"
+          aria-label="Account menu"
+          aria-expanded={menu === "profile"}
+          aria-haspopup="menu"
+          onClick={() => set(menu === "profile" ? "" : "profile")}
+        >
+          {user.image && !brokenAvatar ? (
+            <img src={user.image} alt="" onError={() => setBrokenAvatar(true)} />
+          ) : (
+            <b className="avatar">{user.name[0]}</b>
+          )}
           <span className="hidden sm:block text-left">
             {user.name}
             <p>{user.isSuperAdmin ? "Super Admin" : user.role}</p>
@@ -84,7 +98,19 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
               <div className="row">
                 <h2>Notifications</h2>
                 {hasRealUnread && readAll && (
-                  <button type="button" className="btn-outline" onClick={() => readAll()}>
+                  <button
+                    type="button"
+                    disabled={busyAll}
+                    className="btn-outline"
+                    onClick={async () => {
+                      setBusyAll(true)
+                      try {
+                        await readAll()
+                      } finally {
+                        setBusyAll(false)
+                      }
+                    }}
+                  >
                     Mark all read
                   </button>
                 )}
@@ -108,7 +134,7 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
                   <span className="dropdown-icon">{iconFor(n.category)}</span>
                   <span className="grow text-left">
                     <span className="block leading-snug">
-                      {!n.read && <i />}
+                      {!n.read && !n.synthetic && <i />}
                       {n.message}
                     </span>
                     {n.createdAt && <p className="text-xs mt-0.5">{formatDateTime(n.createdAt)}</p>}

@@ -221,6 +221,7 @@ function Trends({ weekly, monthly }) {
 }
 export default function Dashboard(props) {
   const { user, today, edit, holidays, announcements, tasks, salary, balances, notify } = props
+  const [downloading, setDownloading] = useState(false)
   const { stages } = summary(props)
   const recent = [...salary].sort((a, b) => b.month.localeCompare(a.month))[0]
   const upcoming = (
@@ -245,18 +246,35 @@ export default function Dashboard(props) {
           <Clock />
         </div>
         <div>
-          {user.employeeId} · {user.designation.name} · {user.department.name}
+          {user.employeeId} · {user.designation?.name} · {user.department?.name}
         </div>
       </section>
       <>
           <div className="tools">
-            <button type="button" className="primary" onClick={() => applyLeave(edit, balances)}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => applyLeave(edit, balances, today)}
+            >
               Apply leave
             </button>
             <Link to="/attendance">View attendance</Link>
             <Link to="/tasks">View tasks</Link>
             {recent && (
-              <button onClick={() => downloadSlip(recent, notify)}>Download salary slip</button>
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={async () => {
+                  setDownloading(true)
+                  try {
+                    await downloadSlip(recent, notify)
+                  } finally {
+                    setDownloading(false)
+                  }
+                }}
+              >
+                {downloading ? "Saving…" : "Download salary slip"}
+              </button>
             )}
           </div>
           <div className="pairs">

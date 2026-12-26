@@ -2,7 +2,9 @@ import { verifyService } from "../services/auth.service.js"
 import asyncHandler from "../utils/asyncHandler.js"
 import { check } from "../utils/check.js"
 export const verifyJwt = asyncHandler(async (req, res, next) => {
-  req.user = await verifyService(req.headers.authorization?.replace(/^Bearer /, ""))
+  const header = req.headers.authorization || ""
+  const match = header.match(/^Bearer\s+(.+)$/i)
+  req.user = await verifyService(match?.[1] || "")
   next()
 })
 export const adminOnly = (req, res, next) => {
