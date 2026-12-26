@@ -22,26 +22,64 @@ export function PermissionPicker({ initial = [], action = "Save permissions", on
   }
   return (
     <form onSubmit={save} className="grid gap-4">
-      <div className="flex gap-2">
-        <button type="button" onClick={() => setSelected([...ADMIN_PERMISSIONS])}>
-          Select all
-        </button>
-        <button type="button" onClick={() => setSelected([])}>
-          Clear all
-        </button>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium opacity-70">
+          {selected.length} of {ADMIN_PERMISSIONS.length} selected
+        </span>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setSelected([...ADMIN_PERMISSIONS])}
+            className="btn-outline text-xs px-3 py-1"
+          >
+            Select all
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelected([])}
+            className="btn-outline text-xs px-3 py-1"
+          >
+            Clear all
+          </button>
+        </div>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {ADMIN_PERMISSIONS.map((key) => (
-          <label key={key} className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={selected.includes(key)}
-              onChange={() => toggle(key)}
-            />
-            <span>{PERMISSION_LABELS[key]}</span>
-          </label>
-        ))}
+
+      <div className="overflow-hidden rounded-xl border border-[var(--border)]">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b border-[var(--border)] bg-[var(--bg)] text-xs uppercase tracking-wider opacity-70">
+              <th className="px-4 py-2.5 font-semibold">Module / Permission</th>
+              <th className="px-4 py-2.5 text-right font-semibold">Allow</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--border)]">
+            {ADMIN_PERMISSIONS.map((key) => {
+              const checked = selected.includes(key);
+              return (
+                <tr
+                  key={key}
+                  onClick={() => toggle(key)}
+                  className="cursor-pointer transition-colors hover:bg-[var(--bg)]"
+                >
+                  <td className="px-4 py-2.5 font-medium">
+                    {PERMISSION_LABELS[key]}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggle(key)}
+                      onClick={(e) => e.stopPropagation()}
+                      className="h-4 w-4 cursor-pointer accent-[var(--primary)]"
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
+
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={busy} className="primary hover-lift">
         {busy ? "Saving…" : action}
