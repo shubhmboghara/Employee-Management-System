@@ -349,7 +349,7 @@ function Trends({ weekly, monthly, onSelect }) {
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="var(--line)" />
-            <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} tickMargin={8} />
+            <XAxis dataKey="name" tickFormatter={(name) => name.split(" ")[0]} tickLine={false} axisLine={false} fontSize={12} tickMargin={8} />
             <YAxis
               width={weekly ? 26 : 48}
               axisLine={false}

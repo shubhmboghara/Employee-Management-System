@@ -2,6 +2,11 @@ import { useState } from "react"
 import { attendance, punch } from "../../api/attendanceApi"
 import { attendanceRows, time, hours, officeClosure } from "../../utils/attendance"
 import Table, { badge, formatDate } from "../../components/Table/Table"
+const statusCodes = {
+  Present: "P", Late: "L", Absent: "A", "Half Day": "HD", "On Leave": "LV",
+  Holiday: "H", "Weekly Off": "Off", "Not Checked In": "NC",
+}
+
 export function Punch(props) {
   const { today, run, attendance } = props
   const openShift = attendance.find(
@@ -133,7 +138,7 @@ export default function Attendance(props) {
         )}
       </div>
       {!admin && (
-        <section className="panel grid grid-cols-7 gap-1">
+        <section className="panel grid grid-cols-7 gap-1 text-center">
           {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((s) => (
             <p key={s}>{s}</p>
           ))}
@@ -151,10 +156,24 @@ export default function Attendance(props) {
                 title={row?.status}
               >
                 {i + 1}
-                <div className="calendar">{row && badge(row.status)}</div>
+                <div className="calendar">
+                  {row && (
+                    <span className={"badge " + row.status.split(" ")[0]}>
+                      <span className="hidden min-[800px]:inline">{row.status}</span>
+                      <span className="min-[800px]:hidden">{statusCodes[row.status] || row.status}</span>
+                    </span>
+                  )}
+                </div>
               </div>
             )
           })}
+          <div className="col-span-full flex flex-wrap gap-x-3 gap-y-1 border-t border-neutral-400/20 pt-3 text-xs min-[800px]:hidden">
+            {Object.entries(statusCodes).map(([status, code]) =>
+              rows.some((row) => row.status === status) && (
+                <span key={status}><b>{code}</b> · {status}</span>
+              )
+            )}
+          </div>
         </section>
       )}
       <Table

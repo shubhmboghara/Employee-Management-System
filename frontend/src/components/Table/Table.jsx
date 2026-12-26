@@ -139,7 +139,7 @@ export default function Table({
   return (
     <section className="panel">
       {!hideSearch && (
-        <div className="row mb-4">
+        <div className="row mb-4 record-search">
           <input
             className="max-w-xs"
             placeholder="Search records…"
@@ -159,8 +159,37 @@ export default function Table({
           </p>
         </div>
       )}
+      {filtered.length > 1 && (
+        <div className="record-sort">
+          <select
+            aria-label="Sort records by"
+            value={sort}
+            onChange={(e) => {
+              order(e.target.value)
+              reverse(1)
+              go(0)
+            }}
+          >
+            <option value="">Sort by…</option>
+            {keys.map((key) => <option key={key} value={key}>{label(key)}</option>)}
+          </select>
+          {sort && (
+            <button
+              className="btn-outline"
+              type="button"
+              aria-label={direction === 1 ? "Sort descending" : "Sort ascending"}
+              onClick={() => {
+                reverse(-direction)
+                go(0)
+              }}
+            >
+              {direction === 1 ? "↑" : "↓"}
+            </button>
+          )}
+        </div>
+      )}
       <div className="overflow-auto">
-        <table className={stickyActions && actions ? "table-sticky" : ""}>
+        <table className={stickyActions && actions ? "record-table table-sticky" : "record-table"}>
           <thead>
             <tr>
               {keys.map((k) => (
@@ -171,6 +200,7 @@ export default function Table({
                   <button
                     type="button"
                     onClick={() => {
+                      go(0)
                       order(k)
                       reverse(k === sort ? -direction : 1)
                     }}
@@ -186,11 +216,11 @@ export default function Table({
             {filtered.slice(current * limit, (current + 1) * limit).map((row, i) => (
               <tr key={row._id || (row.date || "") + "-" + (row.employee?._id || i)}>
                 {Object.entries(columns).map(([key, render]) => (
-                  <td key={key}>{renderCell(row, key, render)}</td>
+                  <td key={key} data-label={label(key)}>{renderCell(row, key, render)}</td>
                 ))}
                 {actions && (
                   <td>
-                    <div className="flex items-center gap-1.5">{renderCell(row, "actions", actions)}</div>
+                    <div className="record-actions">{actions(row)}</div>
                   </td>
                 )}
               </tr>
@@ -202,7 +232,7 @@ export default function Table({
         <p className="text-center py-8">{query.trim() ? "No matching records" : emptyText}</p>
       )}
       {filtered.length > limit && (
-        <div className="row mt-4">
+        <div className="row mt-4 record-pages">
           <button type="button" className="btn-outline" disabled={!current} onClick={() => go(current - 1)}>
             Previous
           </button>

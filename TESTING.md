@@ -39,3 +39,7 @@ Use fictional accounts on an isolated development replica set. Keep SMTP disable
 ### Dashboard chart interactions
 
 In the Admin Console, hover a team segment, move the pointer slowly onto **Click for details →**, pause, then click the button. Verify the original team stays selected and its member dialog opens. Repeat near a segment boundary, on a weekly attendance bar and on a payroll month. Verify that clicking the chart directly still opens the same details, and that leaving the chart and popover dismisses the popover.
+
+### Responsive portal checks
+
+Compare both login screens and all sidebar destinations at 1390, 390 and 320 CSS pixels. Check mobile record labels, action buttons, search, sorting direction, paging, filtered results and the attendance code legend. At desktop width verify column sorting and printable reports. Open the navigation drawer, account menu, notifications, employee form, profile editor and task boards. Check that controls stay within the viewport and the drawer close button is fully visible.

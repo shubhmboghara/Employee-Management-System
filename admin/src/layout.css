@@ -1479,3 +1479,189 @@ dialog.modal-wide {
 }
 
 
+
+.record-sort {
+  display: none;
+}
+.record-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.record-table td:first-child {
+  min-width: 145px;
+}
+.notice-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  align-content: start;
+}
+.notice-list .panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.notice-list .panel > .flex {
+  padding-top: 10px;
+  margin-top: auto;
+}
+dl dt {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+dl dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+@media screen and (max-width: 760px) {
+  .record-search, .record-pages, .page-head > .flex {
+    flex-wrap: wrap;
+  }
+  .record-search input {
+    max-width: none;
+    flex: 1 1 150px;
+  }
+  .record-sort {
+    display: flex;
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+  .record-sort select {
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+  }
+  .record-sort button {
+    min-width: 44px;
+  }
+  .record-table, .record-table tbody {
+    display: block;
+  }
+  .record-table thead {
+    display: none;
+  }
+  .record-table tbody tr {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .record-table tbody tr + tr {
+    margin-top: 12px;
+  }
+  .record-table tbody tr td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 12px;
+    min-width: 0;
+    max-width: none;
+    border: none;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    position: static;
+    box-shadow: none;
+    font-size: .9rem;
+  }
+  .record-table td[data-label]::before {
+    content: attr(data-label);
+    text-align: left;
+    color: var(--muted);
+    font-size: .81rem;
+    font-weight: 500;
+    flex: 0 0 34%;
+  }
+  .record-table tbody tr td:first-child {
+    background: var(--soft);
+    padding-block: 11px;
+    margin-bottom: 5px;
+    font-weight: 650;
+    align-items: center;
+  }
+  .record-table td > .whitespace-nowrap {
+    white-space: normal;
+    flex-wrap: wrap;
+  }
+  .record-table tbody tr td:last-child {
+    padding-bottom: 11px;
+  }
+  .record-table td:has(.record-actions:empty) {
+    display: none;
+  }
+  .record-actions {
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+    width: 100%;
+    flex-wrap: wrap;
+    text-align: left;
+  }
+  .record-table .record-actions button {
+    min-height: 42px;
+    flex: 1 1 auto;
+    white-space: normal;
+  }
+  .record-pages p {
+    order: -1;
+    width: 100%;
+    text-align: center;
+  }
+  .record-pages button {
+    flex: 1;
+  }
+  .report-panel .record-table {
+    margin-top: 16px;
+  }
+  .tools > input, .tools > select {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .page-head > .flex, .tools > button {
+    max-width: 100%;
+  }
+  input, select, textarea {
+    font-size: 16px;
+  }
+}
+
+@media screen and (max-width: 560px) {
+  dialog {
+    padding: 18px;
+  }
+  dialog h2, .dropdown-item, .panel article {
+    overflow-wrap: anywhere;
+  }
+  dialog form > .col-span-full.flex {
+    flex-wrap: wrap;
+  }
+  .chart-chip {
+    min-height: 40px;
+    flex: 1 0 22%;
+    padding-inline: 3px;
+  }
+}
+
+@media (max-width: 1023px) {
+  aside {
+    width: min(280px, 88vw);
+    overflow-x: hidden;
+  }
+  aside > .row {
+    padding-inline: 6px;
+    margin-bottom: 16px;
+  }
+  aside .brand {
+    margin-bottom: 0;
+  }
+  aside > .row button {
+    width: 44px;
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+  aside a {
+    min-height: 44px;
+  }
+}

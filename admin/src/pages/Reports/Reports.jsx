@@ -123,7 +123,7 @@ export default function Reports(props) {
         </h2>
         <p>{noteMap[type] || ""}</p>
         {rows.length ? (
-          <table>
+          <table className="record-table">
             <thead>
               <tr>
                 {Object.keys(rows[0]).map((k) => (
@@ -137,6 +137,7 @@ export default function Reports(props) {
                   {Object.entries(r).map(([k, v], j) => (
                     <td
                       key={j}
+                      data-label={label(k)}
                       className={k === "title" ? "min-w-48 whitespace-normal" : "whitespace-nowrap"}
                     >
                       {["date", "joiningDate", "start", "end", "deadline"].includes(k)
