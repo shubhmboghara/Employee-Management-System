@@ -1287,4 +1287,189 @@ dialog::backdrop {
   border-top: 1px solid var(--line);
   flex-wrap: wrap;
 }
+dialog.modal-wide {
+  width: min(860px, 95vw);
+}
+.salary-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.salary-stat {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 15px 18px;
+}
+.salary-stat span {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.salary-stat strong {
+  display: block;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.salary-stat p {
+  font-size: 0.8rem;
+  margin-top: 2px;
+}
+.salary-stat.paid strong {
+  color: #14664f;
+}
+.salary-stat.pending strong {
+  color: #905510;
+}
+.salary-table-wrap th,
+.salary-table-wrap td,
+.salary-table-wrap td:first-child {
+  min-width: 0;
+  padding: 10px 7px;
+  font-size: 0.86rem;
+}
+.salary-table-wrap td button {
+  padding: 6px 9px;
+  min-height: 32px;
+  font-size: 0.82rem;
+  gap: 5px;
+}
+.slip-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+  color: #fff;
+  padding: 14px 18px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  border-bottom: 3px solid #6253da;
+}
+.slip-hero-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+}
+.slip-hero-sub {
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+.slip-hero-right {
+  text-align: right;
+}
+.slip-hero-right span {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #c7d2fe;
+  font-weight: 600;
+}
+.slip-hero-right strong {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.slip-breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.slip-kv {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 11px;
+}
+.slip-kv .badge {
+  width: fit-content;
+}
+.slip-kv span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.slip-kv strong {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.slip-frame-wrap {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f1f5f9;
+  min-height: 360px;
+  display: grid;
+  place-items: center;
+}
+.slip-frame {
+  width: 100%;
+  height: min(56dvh, 520px);
+  border: 0;
+  background: #fff;
+}
+.slip-loading {
+  display: grid;
+  gap: 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+  padding: 40px 20px;
+}
+.slip-file-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.slip-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 720px) {
+  .salary-summary,
+  .slip-breakdown {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .slip-hero-right {
+    text-align: left;
+  }
+  .slip-frame-wrap {
+    min-height: 300px;
+  }
+  .slip-frame {
+    height: 380px;
+  }
+}
+@media (max-width: 480px) {
+  .salary-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
 

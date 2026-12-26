@@ -1,9 +1,140 @@
-import { useState } from "react"
-import { FiDownload } from "react-icons/fi"
-import { salaries, downloadSlip } from "../../api/salaryApi"
-import Table, { Details, inr, badge, formatDate, formatMonth } from "../../components/Table/Table"
-export default function Salary({ admin, employees, salary, edit, notify, title, today }) {
+import { useState, useEffect } from "react"
+import { FiDownload, FiEye, FiExternalLink, FiFileText } from "react-icons/fi"
+import { salaries, downloadSlip, fetchSlipUrl, slipFilename } from "../../api/salaryApi"
+import Table, { inr, badge, formatDate, formatMonth } from "../../components/Table/Table"
+function SlipPreview({ row, notify }) {
+  const [asset, setAsset] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    let active = true
+    let createdUrl = ""
+    setLoading(true)
+    setError("")
+    fetchSlipUrl(row)
+      .then((res) => {
+        createdUrl = res.url
+        if (active) {
+          setAsset(res)
+          setLoading(false)
+        } else {
+          URL.revokeObjectURL(res.url)
+        }
+      })
+      .catch((e) => {
+        if (active) {
+          setError(e.message || "Unable to load PDF preview")
+          setLoading(false)
+        }
+      })
+    return () => {
+      active = false
+      if (createdUrl) URL.revokeObjectURL(createdUrl)
+    }
+  }, [row._id])
+  async function handleDownload() {
+    setSaving(true)
+    try {
+      await downloadSlip(row, notify, asset)
+    } finally {
+      setSaving(false)
+    }
+  }
+  const filename = asset?.filename || slipFilename(row)
+  return (
+    <>
+      <div className="slip-hero">
+        <div>
+          <div className="slip-hero-title">
+            {row.name} · {row.employeeId}
+          </div>
+          <div className="slip-hero-sub">
+            {formatMonth(row.month)} · {row.paidAt ? "Paid on " + formatDate(row.paidAt) : "Payment pending"}
+          </div>
+        </div>
+        <div className="slip-hero-right">
+          <span>Net payable</span>
+          <strong>{inr(row.net)}</strong>
+        </div>
+      </div>
+      <div className="slip-breakdown">
+        <div className="slip-kv">
+          <span>Basic salary</span>
+          <strong>{inr(row.basicSalary)}</strong>
+        </div>
+        <div className="slip-kv">
+          <span>Allowances</span>
+          <strong>{inr(row.allowances)}</strong>
+        </div>
+        <div className="slip-kv">
+          <span>Bonus</span>
+          <strong>{inr(row.bonus)}</strong>
+        </div>
+        <div className="slip-kv">
+          <span>Gross earnings</span>
+          <strong>{inr(row.gross)}</strong>
+        </div>
+        <div className="slip-kv">
+          <span>Deductions</span>
+          <strong>{inr(row.deductions)}</strong>
+        </div>
+        <div className="slip-kv">
+          <span>Status</span>
+          <div className="mt-1">{badge(row.status)}</div>
+        </div>
+      </div>
+      <div className="slip-frame-wrap">
+        {loading && (
+          <div className="slip-loading">
+            <FiFileText size={28} style={{ margin: "0 auto" }} />
+            <strong>Rendering salary slip preview…</strong>
+            <p>Fetching official A4 PDF document</p>
+          </div>
+        )}
+        {!loading && error && (
+          <div className="slip-loading">
+            <p role="alert">{error}</p>
+          </div>
+        )}
+        {!loading && !error && asset?.url && (
+          <iframe
+            className="slip-frame"
+            title={"Salary slip " + filename}
+            src={asset.url + "#toolbar=0&navpanes=0&view=FitH"}
+          />
+        )}
+      </div>
+      <div className="detail-footer">
+        <span className="slip-file-pill">
+          <FiFileText size={14} /> {filename}
+        </span>
+        <div className="slip-actions">
+          {asset?.url && (
+            <a className="btn-outline" href={asset.url} target="_blank" rel="noreferrer">
+              <FiExternalLink /> Open PDF
+            </a>
+          )}
+          <button
+            type="button"
+            className="primary"
+            disabled={saving || loading}
+            onClick={handleDownload}
+          >
+            <FiDownload /> {saving ? "Saving…" : "Download PDF"}
+          </button>
+        </div>
+      </div>
+    </>
+  )
+}
+export default function Salary({ admin, employees, salary = [], edit, notify, title, today }) {
   const [downloading, setDownloading] = useState("")
+  const paidRows = salary.filter((r) => r.status === "Paid")
+  const pendingRows = salary.filter((r) => r.status !== "Paid")
+  const paidTotal = paidRows.reduce((sum, r) => sum + (r.net || 0), 0)
+  const pendingTotal = pendingRows.reduce((sum, r) => sum + (r.net || 0), 0)
+  const latest = [...salary].sort((a, b) => b.month.localeCompare(a.month))[0]
   async function slip(row) {
     setDownloading(row._id)
     try {
@@ -11,6 +142,13 @@ export default function Salary({ admin, employees, salary, edit, notify, title, 
     } finally {
       setDownloading("")
     }
+  }
+  function openPreview(row) {
+    edit({
+      title: "Salary slip · " + formatMonth(row.month),
+      className: "modal-wide",
+      content: <SlipPreview row={row} notify={notify} />,
+    })
   }
   function generate() {
     const active = (employees || []).filter((e) => e.active)
@@ -63,100 +201,105 @@ export default function Salary({ admin, employees, salary, edit, notify, title, 
   }
   return (
     <>
-      {admin && (
+      {admin ? (
         <div className="page-head">
           <h1>{title || "Salary Management"}</h1>
           <button type="button" className="primary" onClick={generate}>
             + Generate salary
           </button>
         </div>
+      ) : (
+        latest && (
+          <div className="flex justify-end">
+            <button type="button" className="primary" onClick={() => openPreview(latest)}>
+              <FiEye /> Preview latest payslip ({formatMonth(latest.month)})
+            </button>
+          </div>
+        )
       )}
-      <Table
-        rows={salary}
-        stickyActions
-        searchKeys={["month", "employeeId", "name", "status"]}
-        emptyText="No salary records yet"
-        columns={{
-          month: (r) => <span className="whitespace-nowrap">{formatMonth(r.month)}</span>,
-          ...(admin
-            ? {
-                employeeId: (r) => <span className="whitespace-nowrap">{r.employeeId}</span>,
-                name: (r) => <span className="whitespace-nowrap">{r.name}</span>,
-              }
-            : {}),
-          basicSalary: (r) => <span className="whitespace-nowrap">{inr(r.basicSalary)}</span>,
-          ...(admin
-            ? {}
-            : {
-                allowances: (r) => inr(r.allowances),
-                bonus: (r) => inr(r.bonus),
-                deductions: (r) => inr(r.deductions),
-              }),
-          gross: (r) => <span className="whitespace-nowrap">{inr(r.gross)}</span>,
-          net: (r) => <strong className="whitespace-nowrap">{inr(r.net)}</strong>,
-          status: (r) => badge(r.status),
-          paidAt: (r) => (
-            <span className="whitespace-nowrap">{r.paidAt ? formatDate(r.paidAt) : "—"}</span>
-          ),
-        }}
-        actions={(row) => (
-          <>
-            {admin && (
+      <div className="salary-summary">
+        <div className="salary-stat">
+          <span>Total payslips</span>
+          <strong>{salary.length}</strong>
+          <p>{latest ? "Latest: " + formatMonth(latest.month) : "No records yet"}</p>
+        </div>
+        <div className="salary-stat paid">
+          <span>Total paid</span>
+          <strong>{inr(paidTotal)}</strong>
+          <p>{paidRows.length} paid slip(s)</p>
+        </div>
+        <div className="salary-stat pending">
+          <span>Pending payout</span>
+          <strong>{inr(pendingTotal)}</strong>
+          <p>{pendingRows.length} pending slip(s)</p>
+        </div>
+      </div>
+      <div className="salary-table-wrap">
+        <Table
+          rows={salary}
+          stickyActions
+          searchKeys={["month", "employeeId", "name", "status"]}
+          emptyText="No salary records yet"
+          columns={{
+            month: (r) => <span className="whitespace-nowrap">{formatMonth(r.month)}</span>,
+            ...(admin
+              ? {
+                  employeeId: (r) => <span className="whitespace-nowrap">{r.employeeId}</span>,
+                  name: (r) => <span className="whitespace-nowrap">{r.name}</span>,
+                }
+              : {}),
+            basicSalary: (r) => <span className="whitespace-nowrap">{inr(r.basicSalary)}</span>,
+            ...(admin
+              ? {}
+              : {
+                  allowances: (r) => <span className="whitespace-nowrap">{inr(r.allowances)}</span>,
+                  bonus: (r) => <span className="whitespace-nowrap">{inr(r.bonus)}</span>,
+                  deductions: (r) => <span className="whitespace-nowrap">{inr(r.deductions)}</span>,
+                }),
+            gross: (r) => <span className="whitespace-nowrap">{inr(r.gross)}</span>,
+            net: (r) => <strong className="whitespace-nowrap">{inr(r.net)}</strong>,
+            status: (r) => badge(r.status),
+            paidAt: (r) => (
+              <span className="whitespace-nowrap">{r.paidAt ? formatDate(r.paidAt) : "—"}</span>
+            ),
+          }}
+          actions={(row) => (
+            <>
               <button
                 type="button"
                 className="btn-outline"
-                onClick={() =>
-                  edit({
-                    title: row.name + " · " + formatMonth(row.month),
-                    content: (
-                      <Details
-                        record={{
-                          employeeId: row.employeeId,
-                          name: row.name,
-                          month: formatMonth(row.month),
-                          basicSalary: row.basicSalary,
-                          allowances: inr(row.allowances),
-                          bonus: inr(row.bonus),
-                          gross: inr(row.gross),
-                          deductions: inr(row.deductions),
-                          net: inr(row.net),
-                          status: row.status,
-                          paidAt: row.paidAt ? formatDate(row.paidAt) : "—",
-                        }}
-                      />
-                    ),
-                  })
-                }
+                onClick={() => openPreview(row)}
               >
-                View
+                <FiEye /> Preview
               </button>
-            )}
-            <button
-              type="button"
-              className="btn-outline"
-              disabled={downloading === row._id}
-              onClick={() => slip(row)}
-            >
-              <FiDownload /> {downloading === row._id ? "Saving…" : "PDF slip"}
-            </button>
-            {admin && row.status !== "Paid" && (
               <button
                 type="button"
-                className="btn-success"
-                onClick={() =>
-                  edit({
-                    title: "Mark " + row.name + " as paid?",
-                    action: "Mark paid",
-                    submit: () => salaries.update(row._id, {}),
-                  })
-                }
+                className="btn-outline"
+                disabled={downloading === row._id}
+                onClick={() => slip(row)}
+                aria-label={"Download PDF slip for " + row.name + " " + formatMonth(row.month)}
               >
-                Mark paid
+                <FiDownload /> {downloading === row._id ? "Saving…" : "PDF"}
               </button>
-            )}
-          </>
-        )}
-      />
+              {admin && row.status !== "Paid" && (
+                <button
+                  type="button"
+                  className="btn-success"
+                  onClick={() =>
+                    edit({
+                      title: "Mark " + row.name + " as paid?",
+                      action: "Mark paid",
+                      submit: () => salaries.update(row._id, {}),
+                    })
+                  }
+                >
+                  Mark paid
+                </button>
+              )}
+            </>
+          )}
+        />
+      </div>
     </>
   )
 }
