@@ -150,7 +150,14 @@ const renderRowsTable = (pairs, heading) => {
   )
 }
 export const renderEmailHtml = (subject, text, meta = {}) => {
-  const cleanTitle = String(subject || "EMS Notification").replace(/^EMS\s*•\s*/, "")
+  const rawTitle = String(subject || "EMS Notification").replace(/^EMS\s*•\s*/, "")
+  const cleanTitle = rawTitle.replace(/\b(\d{4})-(0[1-9]|1[0-2])\b/g, (_m, y, m) =>
+    new Date(Date.UTC(+y, +m - 1, 1)).toLocaleDateString("en-GB", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
+  )
   const title = escapeHtml(cleanTitle)
   const autoCat = detectCategory(cleanTitle)
   const pillLabel = meta.badge || autoCat.label
@@ -159,6 +166,12 @@ export const renderEmailHtml = (subject, text, meta = {}) => {
   const urlMatch = !meta.cta ? text.match(/https?:\/\/[^\s<]+/) : null
   const ctaUrl = meta.cta?.url || (urlMatch ? urlMatch[0].replace(/[.,;:!?)]*$/, "") : "")
   const ctaLabel = meta.cta?.label || (ctaUrl ? ctaLabelForUrl(ctaUrl, cleanTitle) : "")
+  const preheaderText = escapeHtml(
+    String(meta.highlight?.label ? meta.highlight.label + ": " + meta.highlight.value : text)
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 120),
+  )
 
   const blocksHtml = []
   const chunks = String(text || "")
@@ -171,6 +184,23 @@ export const renderEmailHtml = (subject, text, meta = {}) => {
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean)
+      .map((l) =>
+        ctaUrl
+          ? l
+              .replace(
+                new RegExp(
+                  "\\s*(?:Open|View details at|You can sign in(?: again)? at|Sign in(?: to the (?:Admin Console|Employee Portal))? at)\\s+" +
+                    ctaUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
+                    "\\.?$",
+                  "i",
+                ),
+                "",
+              )
+              .trim()
+          : l,
+      )
+      .filter(Boolean)
+    if (!lines.length) continue
     const allKv = parseKeyValueLines(lines)
     if (allKv && allKv.length >= 2) {
       blocksHtml.push(renderRowsTable(allKv))
@@ -260,8 +290,13 @@ export const renderEmailHtml = (subject, text, meta = {}) => {
   return (
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>' + title + "</title></head>" +
+    "<title>" +
+    title +
+    "</title></head>" +
     '<body style="margin:0;padding:0;background:#f4f6fb;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#191d31">' +
+    '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">' +
+    preheaderText +
+    "</div>" +
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f4f6fb;padding:32px 14px">' +
     '<tr><td align="center">' +
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:580px;background:#ffffff;border:1px solid #e6e8ef;border-radius:16px;overflow:hidden;border-collapse:separate;box-shadow:0 10px 30px rgba(25,29,49,0.06)">' +
