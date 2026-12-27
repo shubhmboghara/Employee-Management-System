@@ -128,15 +128,15 @@ export default function App() {
   const { user } = data
   const routes = [
     ["/", "Dashboard", FiGrid, Dashboard],
-    ["/profile", "My Profile", FiUser, Profile],
     ["/attendance", "My Attendance", FiClock, Attendance],
-    ["/leaves", "My Leaves", FiCalendar, Leaves],
-    ["/salary", "My Salary", FiCreditCard, Salary],
-    ["/team", "My Team", FiLayers, Team],
-    ["/requests", "My Requests", FiInbox, Requests],
     ["/tasks", "My Tasks", FiCheckSquare, Tasks],
+    ["/leaves", "My Leaves", FiCalendar, Leaves],
+    ["/requests", "My Requests", FiInbox, Requests],
+    ["/team", "My Team", FiLayers, Team],
     ["/announcements", "Announcements", FiRadio, Notices],
     ["/holidays", "Holidays", FiSun, Notices],
+    ["/salary", "My Salary", FiCreditCard, Salary],
+    ["/profile", "My Profile", FiUser, Profile],
     ["/settings", "Settings", FiSettings, Settings],
   ]
   const links = routes

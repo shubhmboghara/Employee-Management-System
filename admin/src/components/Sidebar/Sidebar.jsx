@@ -30,6 +30,23 @@ export const Brand = () => (
     </span>
   </div>
 )
+const sections = {
+  "/attendance": "Daily work",
+  "/tasks": "Daily work",
+  "/leaves": "Daily work",
+  "/requests": "Daily work",
+  "/employees": "People",
+  "/team": "People",
+  "/departments": "People",
+  "/designations": "People",
+  "/salary": "Payroll & reports",
+  "/reports": "Payroll & reports",
+  "/announcements": "Company",
+  "/holidays": "Company",
+  "/admins": "Administration",
+  "/settings": "Administration",
+}
+
 export default function Sidebar({ links, open, close, logout }) {
   return (
     <>
@@ -42,13 +59,11 @@ export default function Sidebar({ links, open, close, logout }) {
           </button>
         </div>
 
-        {links.map(([path, name, Icon]) => (
-          <div
-            key={path}
-            className={
-              ["/attendance", "/announcements", "/settings"].includes(path) ? "nav-group" : ""
-            }
-          >
+        {links.map(([path, name, Icon], index) => (
+          <div key={path}>
+            {sections[path] && sections[path] !== sections[links[index - 1]?.[0]] && (
+              <div className="nav-section">{sections[path]}</div>
+            )}
             <NavLink to={path} onClick={close}>
               <Icon />
               {name}

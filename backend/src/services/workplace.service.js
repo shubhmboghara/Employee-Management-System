@@ -1,5 +1,5 @@
 import sharp from "sharp"
-import PDFDocument from "pdfkit"
+import { renderIdCard } from "../utils/idCard.js"
 import { User, Settings, Notification } from "../models/index.js"
 import { Asset, StaffRequest } from "../models/workplace.model.js"
 import { transaction } from "../config/db.js"
@@ -141,24 +141,5 @@ export async function idCard(body, user) {
     }
   }
   check(photo, "Photo unavailable. Retry or replace your profile photo.", 409)
-  const pdf = new PDFDocument({ size: [380, 240], margin: 0 })
-  const chunks = []
-  const result = new Promise((resolve, reject) => {
-    pdf.on("data", chunk => chunks.push(chunk))
-    pdf.on("error", reject)
-    pdf.on("end", () => resolve(Buffer.concat(chunks).toString("base64")))
-  })
-  pdf.rect(0, 0, 380, 52).fill("#171721")
-  pdf.rect(0, 52, 380, 4).fill("#6554e9")
-  pdf.image(photo, 276, 76, { width: 82 })
-  const line = (text, y, size, color) =>
-    pdf.fillColor(color).fontSize(size).text(text, 22, y, { width: y >= 78 && y < 169 ? 240 : 336, height: size + 6, ellipsis: true })
-  line(company.company, 17, 16, "white")
-  line("EMPLOYEE   /   " + member.employeeId, 78, 11, "#5743cc")
-  line(member.name, 103, 21, "#191929")
-  line(member.designation.name + "  /  " + member.department.name, 139, 13, "#333344")
-  line("Joined " + member.joiningDate, 169, 11, "#555566")
-  line(company.contactEmail || member.email, 207, 11, "#555566")
-  pdf.end()
-  return result
+  return renderIdCard(member, company, photo)
 }

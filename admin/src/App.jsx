@@ -138,19 +138,19 @@ export default function App() {
   const { user } = data
   const routes = [
     ["/", "Dashboard", FiGrid, Dashboard],
+    ["/attendance", "Attendance", FiClock, Attendance, "attendance"],
+    ["/tasks", "Tasks", FiCheckSquare, Tasks, "tasks"],
+    ["/leaves", "Leave Management", FiCalendar, Leaves, "leaves"],
+    ["/requests", "Request centre", FiInbox, Requests, "employees"],
     ["/employees", "Employees", FiUsers, Employees, "employees"],
-    ...(user.isSuperAdmin ? [["/admins", "Admins", FiShield, Admins]] : []),
+    ["/team", "Teams & assets", FiLayers, Team, "employees"],
     ["/departments", "Departments", FiBriefcase, Directory, "directory"],
     ["/designations", "Designations", FiAward, Directory, "directory"],
-    ["/attendance", "Attendance", FiClock, Attendance, "attendance"],
-    ["/leaves", "Leave Management", FiCalendar, Leaves, "leaves"],
     ["/salary", "Salary Management", FiCreditCard, Salary, "salary"],
-    ["/team", "Teams & assets", FiLayers, Team, "employees"],
-    ["/requests", "Request centre", FiInbox, Requests, "employees"],
-    ["/tasks", "Tasks", FiCheckSquare, Tasks, "tasks"],
+    ["/reports", "Reports", FiBarChart2, Reports, "reports"],
     ["/announcements", "Announcements", FiRadio, Notices, "notices"],
     ["/holidays", "Holidays", FiSun, Notices, "notices"],
-    ["/reports", "Reports", FiBarChart2, Reports, "reports"],
+    ...(user.isSuperAdmin ? [["/admins", "Admins", FiShield, Admins]] : []),
     ["/settings", "Settings", FiSettings, Settings],
   ].filter((r) => can(user, r[4]))
   const links = routes

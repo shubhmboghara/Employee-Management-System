@@ -832,10 +832,17 @@
   }
 }
 @layer base {
-  .nav-group {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
+  .nav-section {
+    margin: 11px 12px 4px;
+    font-size: 0.67rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #a1a1aa;
+  }
+  @media (min-width: 1024px) {
+    aside .brand { margin-bottom: 12px; }
+    aside a { min-height: 36px; padding-block: 6px; }
   }
   aside a svg {
     font-size: 17px;
