@@ -120,3 +120,29 @@
   .task-tags .badge, .task-tags .badge:last-child { min-width: auto; }
   .deadline-row svg { grid-column: 3; grid-row: 1; }
 }
+
+.task-history {
+  width: 100%;
+  max-height: 38vh;
+  overflow-y: auto;
+  padding: 0 12px;
+  border-left: 2px solid var(--brand);
+}
+.task-history li + li { border-top: 1px solid var(--line); padding-top: 12px; }
+.task-history li { padding-bottom: 12px; white-space: pre-wrap; }
+.task-history li p { margin: 3px 0 6px; font-size: .8rem; }
+@media (max-width: 540px) {
+  .task-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.record-table td .task-link {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--brand);
+  font-size: inherit;
+}
+@media (max-width: 760px) {
+  .record-table td .task-link { text-align: right; }
+}

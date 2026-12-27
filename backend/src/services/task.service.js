@@ -27,12 +27,39 @@ export const saveTaskService = async (body, user, id) => {
     const prevDeadline = task.deadline
     const prevPriority = task.priority
     const prevDesc = task.description
+    const previousNote = task.remarks
     task.set(
       pick(
         body,
         admin ? "employee title description priority deadline status remarks" : "status remarks",
       ),
     )
+    const reassigned = previous && previous !== String(task.employee)
+    if (reassigned) {
+      task.updates = []
+      if (task.remarks === previousNote) task.remarks = ""
+    }
+    const note = body.remarks && task.remarks ? task.remarks : ""
+    if (!reassigned && previousNote && !task.updates.length && (note || task.status !== prevStatus)) {
+      task.updates.push({ author: "Earlier remark", portal: "Legacy", status: prevStatus, note: previousNote, at: task.updatedAt })
+    }
+    if (id && (note || (!reassigned && task.status !== prevStatus))) {
+      task.updates.push({
+        author: user.name,
+        portal: admin ? "Admin" : "Employee",
+        status: task.status,
+        note,
+      })
+      // Keep dashboard responses bounded to the current assignment's recent activity.
+      if (task.updates.length > 20) task.updates = task.updates.slice(-20)
+      if (admin && note && !reassigned)
+        await Notification.create({
+          employee: task.employee,
+          task: task.id,
+          category: "task",
+          message: ("New feedback • " + task.title).slice(0, 500),
+        })
+    }
     const result = await task.save()
     if (String(result.employee) !== previous) {
       newAssignee = await employeeById(result.employee)

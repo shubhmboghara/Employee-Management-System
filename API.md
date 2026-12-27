@@ -57,7 +57,7 @@ Paths below start at /api. The id parameter is a MongoDB ObjectId. Both means si
 | PATCH /salary/:id | Admin (`salary`) | Optional reference (max 100 characters) marks paid (`409` if already paid) |
 | GET /salary/:id/slip | Both (`salary` or `reports` for Admin) | Base64 PDF in data, ownership checked |
 | POST /tasks | Admin (`tasks`) | employee, title, description, priority, deadline |
-| PATCH /tasks/:id | Both | Admin (`tasks`) can edit assignment and fields. Employee can change status and remarks |
+| PATCH /tasks/:id | Both | Admin (`tasks`) can edit assignment and fields. Employee can change status and remarks. Send a new remark to append an update or omit remarks for a status-only change. Admin feedback triggers an employee notification. Reassignment clears the previous assignment’s log. |
 | DELETE /tasks/:id | Admin (`tasks`) | Delete task |
 | GET /announcements or /holidays | Both | Published notices or calendar |
 | POST, PATCH, DELETE /announcements or /holidays | Admin (`notices`) | Create/edit with title and message/date, or remove |

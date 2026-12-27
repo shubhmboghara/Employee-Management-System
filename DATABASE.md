@@ -12,7 +12,7 @@ Mongoose models live in backend/src/models. All models have createdAt and update
 | Leave | Many per User. Inclusive dates, duration (`1..366`), type, reason, decision and feedback (max 500 chars). |
 | LeaveBalance | One per Employee. Default 12 casual, 8 sick and 15 paid days (capped at 365). Revision writes serialize overlapping applications. |
 | Salary | Many per User. Unique pair employee and month. Name, employee ID, basic salary, adjustments and totals are historical snapshots. |
-| Task | Many per assigned User with deadline, priority, status, description (max 2000 chars) and progress remarks (max 1000 chars). Overdue is derived from the current business date. |
+| Task | Many per assigned User with deadline, priority, status, description (max 2000 chars) and progress remarks (max 1000 chars). Embedded updates retain the last 20 notes and status changes for the current assignment with server-set author, portal, status and timestamp. Overdue is derived from the current business date. |
 | Notification | Many per recipient User (message max 500 chars). Independent read flag for each recipient, supporting single read and read-all. |
 | Holiday | Unique calendar date, shared by both roles. |
 | Announcement | Company-wide title and message. Publishing creates notifications for active employees. |

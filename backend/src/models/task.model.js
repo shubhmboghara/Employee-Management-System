@@ -6,5 +6,13 @@ export const Task = model("Task", {
   deadline: date,
   priority: choice("Low", "Medium", "High", "Urgent"),
   status: choice("Pending", "In Progress", "Completed"),
+  updates: [{
+    _id: false,
+    author: text,
+    portal: choice("Employee", "Admin", "Legacy"),
+    status: choice("Pending", "In Progress", "Completed"),
+    note: { type: String, trim: true, maxLength: 1000 },
+    at: { type: Date, default: Date.now },
+  }],
   remarks: { type: String, trim: true, maxLength: 1000 },
 })
