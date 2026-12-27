@@ -1,3 +1,6 @@
+import { Avatar, badge } from "../../components/Table/Table"
+import { FiLock, FiUser, FiClock, FiBriefcase } from "react-icons/fi"
+import "./Settings.css"
 import { saveCompany } from "../../api/workplaceApi"
 import { useState } from "react"
 import Form from "../../components/Form/Form"
@@ -15,6 +18,7 @@ function OfficeHours({ settings, run }) {
     )
   return (
     <Form
+      action="Save office hours"
       fields={["startTime:time", "endTime:time"]}
       initial={settings}
       validate={(data) => {
@@ -34,11 +38,11 @@ function OfficeHours({ settings, run }) {
       </label>
       <div className="col-span-full">
         <p className="mb-2">Weekly days off</p>
-        <div className="flex flex-wrap gap-2">
+        <div className="week-options">
           {WEEKDAYS.map((name, i) => {
             const val = String(i)
             return (
-              <label key={val} className="inline-flex items-center gap-2 cursor-pointer border border-neutral-400/20 rounded-lg px-3 py-1.5">
+              <label key={val} className="cursor-pointer">
                 <input
                   type="checkbox"
                   style={{ width: "auto", marginTop: 0 }}
@@ -55,41 +59,77 @@ function OfficeHours({ settings, run }) {
   )
 }
 export default function Settings({ user, settings, run }) {
+  const details = {
+    Company: settings.company,
+    Access: user.isSuperAdmin ? "Super Admin" : "Admin",
+    Modules: user.isSuperAdmin ? "Full access" : user.permissions?.length || "None",
+    "Office hours": settings.startTime + " – " + settings.endTime + " IST",
+    "Weekly days off": settings.weeklyOff.split(",").map(day => WEEKDAYS[day]).join(", "),
+    "Leave policy": settings.leavePolicy,
+  }
   return (
-    <div className="pairs">
-      <section className="panel">
-        <h2 className="mb-5">Change password</h2>
-        <Form
-          fields={[
-            "currentPassword:password",
-            "password:password:New password (8+ characters with letters and numbers)",
-            "confirmPassword:password:Confirm new password",
-          ]}
-          action="Change & sign out"
-          submit={async (data) => {
-            await auth("change-password", data)
-            location.replace("/login")
-          }}
-        />
+    <div className="settings-page">
+      <section className="panel settings-owner">
+        <div>
+          <Avatar key={user.image} user={user} />
+          <div>
+            <h2>{user.name}</h2>
+            <p>{user.employeeId && user.employeeId + " · "}{user.email}</p>
+          </div>
+        </div>
+        {badge(user.active ? "Active" : "Inactive")}
       </section>
-      {can(user, "settings") && (
+      <div className="settings-grid">
         <section className="panel">
-          <h2>Office hours · IST</h2>
-          <p className="mb-5">Choose working hours and weekly off days.</p>
-          <OfficeHours
-            key={[settings?.startTime, settings?.endTime, settings?.weeklyOff, settings?.leavePolicy].join("|")}
-            settings={settings}
-            run={run}
+          <h2><FiUser aria-hidden="true" />Work account</h2>
+          <dl>
+            {Object.entries(details).map(([label, value]) => (
+              <div key={label}><dt>{label}</dt><dd>{value || "Unassigned"}</dd></div>
+            ))}
+          </dl>
+        </section>
+        <section className="panel">
+          <h2><FiLock aria-hidden="true" />Change password</h2>
+          <p>Changing your password signs you out of all sessions.</p>
+          <Form
+            fields={[
+              "currentPassword:password",
+              "password:password:New password (8+ characters with letters and numbers)",
+              "confirmPassword:password:Confirm new password",
+            ]}
+            action="Change & sign out"
+            submit={async data => {
+              await auth("change-password", data)
+              location.replace("/login")
+            }}
           />
         </section>
-      )}
+      </div>
       {can(user, "settings") && (
-        <section className="panel">
-          <h2>Company details</h2>
-          <p className="mb-5">Shown on employee ID cards and My Team.</p>
-          <Form initial={settings} fields={["company:text:Company name", "contactEmail:email:Company email"]}
-            action="Save company" submit={values => run(() => saveCompany(values))} />
-        </section>
+        <div className="settings-grid">
+          <section className="panel">
+            <h2><FiBriefcase aria-hidden="true" />Company details</h2>
+            <p>Shown on employee ID cards and My Team.</p>
+            <Form initial={settings} fields={["company:text:Company name", "contactEmail:email:Company email"]}
+              renderFooter={({ company, contactEmail }) => (
+                <div className="company-preview">
+                  <small>ID card preview</small>
+                  <strong>{company?.trim() || "Company name"}</strong>
+                  <p>{contactEmail?.trim() || "Company email"}</p>
+                </div>
+              )}
+              action="Save company" submit={values => run(() => saveCompany(values))} />
+          </section>
+          <section className="panel settings-office">
+            <h2><FiClock aria-hidden="true" />Office hours · IST</h2>
+            <p>Choose working hours and weekly days off.</p>
+            <OfficeHours
+              key={[settings.startTime, settings.endTime, settings.weeklyOff, settings.leavePolicy].join("|")}
+              settings={settings}
+              run={run}
+            />
+          </section>
+        </div>
       )}
     </div>
   )
