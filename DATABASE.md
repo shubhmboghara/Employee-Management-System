@@ -24,3 +24,14 @@ Approval conditionally changes a pending Leave, reduces the relevant balance and
 Promoting an employee to Admin or revoking a regular Admin back to Employee runs in a transaction, clears the active `session` (requiring fresh login on the matching portal), and writes a Notification. Updating a regular Admin's `permissions` applies immediately on the next request without terminating their session.
 
 Deactivation invalidates the session and preserves referenced records. Employee reports and department reports filter on joining date. Task reports filter by deadline, leave reports use interval overlap and salary reports use payroll month. Department filters use current employee assignments.
+
+## Workflow records
+
+| Model | Relationship and integrity |
+|---|---|
+| Review | Employee ref and optional leave ref. Unique sparse pendingKey prevents duplicate open requests. The attendance version is checked at decision time. |
+| FileRecord | One private image per employee and category. The binary is excluded from ordinary reads. Replacement resets verification. |
+| Contact | One emergency contact per employee. |
+| StaffEvent | Employee and actor refs with timestamp, area, action and selected change details. No update or delete API. |
+| SalaryDraft | Unique employee and month, preparedBy ref and proposed salary values. Removed on discard or atomic conversion into Salary. |
+| Salary | Existing finalized history remains valid. New approvals store approvedBy and payments can carry a reference. |

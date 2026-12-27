@@ -101,7 +101,7 @@ Each portal uses its own app bundle, port/subdomain, portal-scoped auth endpoint
 2. As **Super Admin**, create a department and designation, then add an employee. New accounts receive a six-digit activation code (and **Resend code** is available if SMTP fails). Activate the account on `/activate` to set the password and verify email.
 3. On **Employees**, click **Make Admin** on a verified employee, grant only `Attendance` and `Leave Management`, and sign in to the Admin Console as that user in an incognito window to verify module-level RBAC. Update permissions or **Revoke Admin** from **Admins**.
 4. As Employee, check in, check out and inspect the monthly calendar. Request future leave. As Admin, approve it and verify both the balance and attendance update atomically.
-5. Generate salary for an unused employee and month. Mark it paid, then download the PDF as Employee. Demo salaries already cover the last six months.
+5. Create a salary draft for an unused employee and month. In Payroll review approve it and mark it paid, then download the PDF as Employee. Demo salaries already cover the last six months.
 6. Assign a task and switch to the board. Update progress as Employee. Check notifications (including **Mark all read**) and export a filtered report as Admin.
 
 ## Project layout and decisions
@@ -118,3 +118,14 @@ Each portal uses its own app bundle, port/subdomain, portal-scoped auth endpoint
 ## Build and deployment
 
 Run `npm run build` inside both `frontend/` and `admin/`. Serve each `dist/` on its own origin/subdomain with an SPA fallback to `index.html`. When deploying the portals on Vercel and the Express API on Render, add `vercel.json` rewrites proxying `/api/:path*` to Render and leave `VITE_API_BASE_URL` empty so `SameSite=Strict` refresh cookies stay same-origin. Run `npm start` inside `backend/` with `NODE_ENV=production`, `TRUST_PROXY=1`, HTTPS origins in `corsOrigin`, SMTP, and ImageKit configured. Use a separate database and keep secrets in server environment variables. The built-in authentication limiter is per process. Never enable demo seed or console codes in production.
+
+## HR workflows
+
+- **Attendance → Attendance corrections** lets an employee submit both times for a completed same-day shift in IST, including a missing check-in or checkout. Approval calculates the shift status against the current office schedule. A changed record requires rejection and a fresh request.
+- **My Profile → Onboarding & documents** shows account activation, service duration, emergency contact, career events and verification. The five equally weighted checks use activation, phone and address, emergency contact, verified identity and verified education. Employment evidence is optional. This checklist does not restrict login.
+- **Employees → Onboarding & documents** lets authorized HR staff select a person, inspect an image and verify or reject it. Uploads replace one category at a time. An expiry reminder appears in the portal 30 days before expiry and remains until replacement. Images are private database records. Use fictional samples for demos. Set an appropriate retention policy and obtain authorization before storing real personnel documents.
+- **Leaves** includes an approval timeline, monthly usage from linked attendance, balance history, and an admin availability estimate from the active roster and approved leave. Future approved leave can be cancelled on request. Approval restores the charged balance and removes only that leave's attendance.
+- **Salary Management** saves drafts before issuing payslips. Payroll review compares finalized net pay against the previous month, lists drafts and shows salary revisions. A second salary administrator approves a regular admin's draft. A super admin may approve their own draft for another employee. Finalized amounts are immutable. Record an optional payment reference when marking a salary paid. The revision shortcut requires both salary and employee permissions.
+- **Settings → Audit log** is for the super admin. Change history starts when this release is deployed. Older activity is not reconstructed. The dashboard refreshes on focus and periodically while visible.
+
+Deploy the updated backend and install the locked dependencies, including Sharp and its platform binaries, before using the new portal controls. MongoDB must support transactions. No reseeding is needed. Audit and workflow history are included in the dashboard response, so large installations should paginate those queries before scaling.

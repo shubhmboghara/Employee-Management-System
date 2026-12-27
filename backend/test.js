@@ -65,6 +65,7 @@ try {
   assert.ok(rootJson.timestamp)
   const healthRes = await fetch(base.replace("/api", "/health"))
   assert.equal(healthRes.status, 200)
+  assert.equal((await healthRes.json()).version, "1.1.0")
   assert.equal((await fetch(base + "/auth/refresh-token", { method: "POST" })).status, 403)
   assert.equal(
     (
@@ -79,12 +80,23 @@ try {
   let admin = (await call("", "/auth/refresh-token", "POST", {}, 200, first.cookie)).accessToken
   await call("", "/auth/refresh-token", "POST", {}, 401, first.cookie)
   await call("", "/auth/employee/login", "POST", { email: "admin@example.test", password }, 403)
-  const adminScoped = await call("", "/auth/admin/login", "POST", { email: "admin@example.test", password })
+  const adminScoped = await call("", "/auth/admin/login", "POST", {
+    email: "admin@example.test",
+    password,
+  })
   assert.ok(adminScoped.cookie.startsWith("adminRefreshToken="))
-  const adminRotated = await call("", "/auth/admin/refresh-token", "POST", {}, 200, adminScoped.cookie)
+  const adminRotated = await call(
+    "",
+    "/auth/admin/refresh-token",
+    "POST",
+    {},
+    200,
+    adminScoped.cookie,
+  )
   await call("", "/auth/employee/refresh-token", "POST", {}, 401, adminRotated.cookie)
   await call(adminRotated.accessToken, "/auth/admin/logout", "POST", {})
-  admin = (await call("", "/auth/admin/login", "POST", { email: "admin@example.test", password })).accessToken
+  admin = (await call("", "/auth/admin/login", "POST", { email: "admin@example.test", password }))
+    .accessToken
   const department = (await call(admin, "/departments", "POST", { name: "Sales" }, 201))._id
   const designation = (await call(admin, "/designations", "POST", { name: "Associate" }, 201))._id
   await Settings.create({ _id: "office", weeklyOff: String((new Date(day).getUTCDay() + 1) % 7) })
@@ -166,7 +178,9 @@ try {
   console.log("PASS settings, directories and holiday closure")
   await call(token, "/attendance/check-out", "POST", {}, 409)
   const overnight = await Attendance.create({
-    employee, date: shift(day, -1), status: "Present",
+    employee,
+    date: shift(day, -1),
+    status: "Present",
     checkIn: new Date(shift(day, -1) + "T23:59:59+05:30"),
   })
   await call(token, "/attendance/check-in", "POST", {}, 409)
@@ -219,7 +233,13 @@ try {
   await call(admin, "/settings", "PATCH", { ...schedule, leavePolicy: "Unknown" }, 400)
   await call(admin, "/settings", "PATCH", working)
   const span = { ...request, type: "Casual Leave", start: shift(day, 14), end: shift(day, 17) }
-  const policyHoliday = await call(admin, "/holidays", "POST", { date: shift(day, 16), title: "Closed" }, 201)
+  const policyHoliday = await call(
+    admin,
+    "/holidays",
+    "POST",
+    { date: shift(day, 16), title: "Closed" },
+    201,
+  )
   await call(token, "/leaves", "POST", { ...span, expectedDays: 4 }, 409)
   const before = (await LeaveBalance.findOne({ employee })).casual
   const mixed = await call(token, "/leaves", "POST", { ...span, expectedDays: 2 }, 201)
@@ -232,7 +252,10 @@ try {
   await call(admin, "/leaves/" + mixed._id, "PATCH", { status: "Approved" })
   assert.equal((await LeaveBalance.findOne({ employee })).casual, before - 2)
   const records = await Attendance.find({ leave: mixed._id }).sort("date")
-  assert.deepEqual(records.map((record) => record.date), [span.start, span.end])
+  assert.deepEqual(
+    records.map((record) => record.date),
+    [span.start, span.end],
+  )
   console.log("PASS leave policy, weekly offs, holiday changes, balance and attendance")
   await call(admin, "/leaves/" + conflict._id, "PATCH", { status: "Rejected" }, 400)
   await call(admin, "/leaves/" + conflict._id, "PATCH", {
@@ -252,10 +275,15 @@ try {
   assert.equal((await call(token, "/balances"))[0].paid, 10)
   const pay = { employee, month: day.slice(0, 7), allowances: 2300, bonus: 1000, deductions: 800 }
   await call(admin, "/salary", "POST", { ...pay, allowances: "NaN" }, 400)
-  const salary = await call(admin, "/salary", "POST", pay, 201)
+  const salary = await call(admin, "/drafts", "POST", pay, 201)
   assert.equal(salary.net, 32500)
   await call(admin, "/salary", "POST", pay, 409)
-  await call(admin, "/salary/" + salary._id, "PATCH", {})
+  assert.equal((await call(token, "/salary")).length, 0)
+  await call(token, "/drafts/" + salary._id, "PATCH", { decision: "Approve" }, 403)
+  await call(admin, "/drafts/" + salary._id, "PATCH", { decision: "Approve" })
+  await call(admin, "/drafts/" + salary._id, "PATCH", { decision: "Approve" }, 404)
+  await call(admin, "/salary/" + salary._id, "PATCH", { reference: "TEST-01" })
+  assert.equal((await call(token, "/salary"))[0].reference, "TEST-01")
   await call(admin, "/salary/" + salary._id, "PATCH", {}, 409)
   const slip = "/salary/" + salary._id + "/slip"
   assert.ok((await call(token, slip)).startsWith("JVBER"))
@@ -294,6 +322,90 @@ try {
   for (const key of ["salary", "attendance", "leaves", "tasks", "notifications"])
     assert.equal(other[key].length, 0)
   assert.equal(other.employees, undefined)
+  {
+    const other = b.accessToken
+    const doc = new FormData()
+    const pixels = await (
+      await import("sharp")
+    )
+      .default({
+        create: {
+          width: 10,
+          height: 10,
+          channels: 3,
+          background: "white",
+        },
+      })
+      .png()
+      .toBuffer()
+    doc.append("category", "Identity")
+    doc.append("expiry", shift(day, 12))
+    doc.append("document", new Blob([pixels], { type: "image/png" }), "id.png")
+    const upload = await fetch(base + "/documents", {
+      method: "POST",
+      body: doc,
+      headers: { "X-EMS": "1", Authorization: "Bearer " + token },
+    })
+    assert.equal(upload.status, 201)
+    await call(token, "/contact", "PATCH", {
+      name: "Contact",
+      relationship: "Sibling",
+      phone: "9876543210",
+    })
+    const mine = await call(token, "/dashboard")
+    assert.ok(mine.notifications.some((row) => row.category === "document"))
+    const file = mine.documents[0]
+    assert.equal(file.image, undefined)
+    assert.equal((await call(other, "/dashboard")).contacts.length, 0)
+    await call(other, "/documents/" + file._id, "GET", undefined, 404)
+    const preview = await call(admin, "/documents/" + file._id)
+    assert.ok(preview.image.length > 0)
+    const verify = { status: "Verified", version: preview.version }
+    await call(token, "/documents/" + file._id, "PATCH", verify, 403)
+    await call(admin, "/documents/" + file._id, "PATCH", verify)
+    await call(admin, "/documents/" + file._id, "PATCH", verify, 409)
+    assert.equal((await call(token, "/dashboard")).documents[0].status, "Verified")
+    assert.ok(mine.history.some((e) => e.action === "Salary revision"))
+    assert.ok(mine.history.every((e) => e.employee._id === employee))
+    console.log(
+      "PASS private document upload, preview, verification, emergency contact and career history",
+    )
+    const decide = (id, status = "Approved", code = 200) =>
+      call(admin, "/reviews/" + id, "PATCH", { status, feedback: "Reviewed" }, code)
+    await call(other, "/reviews", "POST", { leave: leave._id, reason: "Changed" }, 404)
+    const cancelRequest = await call(
+      token,
+      "/reviews",
+      "POST",
+      { leave: leave._id, reason: "Changed" },
+      201,
+    )
+    await decide(cancelRequest._id)
+    await decide(cancelRequest._id, "Approved", 409)
+    assert.equal((await LeaveBalance.findOne({ employee })).paid, 12)
+    assert.equal(await Attendance.countDocuments({ leave: leave._id }), 0)
+    await User.updateOne({ _id: b.user._id }, { joiningDate: shift(day, -10) })
+    const correction = {
+      date: shift(day, -4),
+      startTime: "09:00",
+      endTime: "18:00",
+      reason: "Forgot punch",
+    }
+    const pending = await call(other, "/reviews", "POST", correction, 201)
+    await call(other, "/reviews", "POST", correction, 409)
+    await call(token, "/reviews/" + pending._id, "PATCH", { status: "Approved" }, 403)
+    await decide(pending._id, "Rejected")
+    const resubmitted = await call(other, "/reviews", "POST", correction, 201)
+    await decide(resubmitted._id)
+    assert.equal(
+      (await Attendance.findOne({ employee: b.user._id, date: correction.date })).status,
+      "Present",
+    )
+    console.log(
+      "PASS correction rejection, resubmission, approval and exactly-once cancellation refund",
+    )
+  }
+
   await call(admin, "/employees/" + employee, "PATCH", { active: false })
   await call(token, "/dashboard", "GET", undefined, 401)
   assert.equal((await call(admin, "/salary")).length, 1)
@@ -347,12 +459,24 @@ try {
   await call(bFresh.accessToken, "/admins", "GET", undefined, 403)
   await call(bFresh.accessToken, "/employees/" + employee + "/promote", "PATCH", {}, 403)
   await call(admin, "/employees/" + superDash.admins[0]._id + "/promote", "PATCH", {}, 409)
-  await call(admin, "/admins/" + superDash.admins[0]._id + "/permissions", "PATCH", { permissions: "" }, 403)
+  await call(
+    admin,
+    "/admins/" + superDash.admins[0]._id + "/permissions",
+    "PATCH",
+    { permissions: "" },
+    403,
+  )
   await call(admin, "/admins/" + superDash.admins[0]._id + "/demote", "PATCH", {}, 403)
   await call(admin, "/employees/" + employee, "PATCH", { active: false })
   await call(admin, "/employees/" + employee + "/promote", "PATCH", {}, 400)
   await call(admin, "/employees/" + employee, "PATCH", { active: true })
-  await call(admin, "/employees/" + employee + "/promote", "PATCH", { permissions: "invalid_perm" }, 400)
+  await call(
+    admin,
+    "/employees/" + employee + "/promote",
+    "PATCH",
+    { permissions: "invalid_perm" },
+    400,
+  )
   const empFresh = await login(a.user.email)
   const promoted = await call(admin, "/employees/" + employee + "/promote", "PATCH", {
     permissions: "attendance,leaves",
@@ -408,7 +532,13 @@ try {
   await call(newAdmin.accessToken, "/leaves")
   // Denied modules
   await call(newAdmin.accessToken, "/admins", "GET", undefined, 403)
-  await call(newAdmin.accessToken, "/admins/" + employee + "/permissions", "PATCH", { permissions: "" }, 403)
+  await call(
+    newAdmin.accessToken,
+    "/admins/" + employee + "/permissions",
+    "PATCH",
+    { permissions: "" },
+    403,
+  )
   await call(newAdmin.accessToken, "/admins/" + employee + "/demote", "PATCH", {}, 403)
   await call(newAdmin.accessToken, "/employees/" + b.user._id + "/promote", "PATCH", {}, 403)
   await call(newAdmin.accessToken, "/employees", "GET", undefined, 403)
@@ -423,6 +553,25 @@ try {
   const payroll = await call(newAdmin.accessToken, "/dashboard")
   const payee = payroll.employees.find((e) => e._id === b.user._id)
   assert.equal(payee.basicSalary, 30000)
+  assert.equal(payroll.documents, undefined)
+  assert.equal(payroll.contacts, undefined)
+  const otherDraft = await call(
+    newAdmin.accessToken,
+    "/drafts",
+    "POST",
+    { ...pay, employee: payee._id },
+    201,
+  )
+  await call(
+    newAdmin.accessToken,
+    "/drafts/" + otherDraft._id,
+    "PATCH",
+    { decision: "Approve" },
+    403,
+  )
+  await call(admin, "/drafts/" + otherDraft._id, "PATCH", { decision: "Discard" })
+  assert.equal((await call(admin, "/dashboard")).drafts.length, 0)
+  console.log("PASS payroll separation, discard and HR data restrictions")
   assert.equal(payee.phone, undefined)
   assert.equal(payee.email, undefined)
   await call(newAdmin.accessToken, "/employees", "GET", undefined, 403)

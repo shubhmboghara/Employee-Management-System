@@ -8,5 +8,7 @@ export const Leave = model("Leave", {
   days: { type: Number, min: 1, max: 366, required: true, validate: Number.isSafeInteger },
   reason: text,
   status: choice("Pending", "Approved", "Rejected", "Cancelled"),
+  decidedAt: Date,
+  decidedBy: String,
   feedback: { type: String, trim: true, maxLength: 500 },
 })

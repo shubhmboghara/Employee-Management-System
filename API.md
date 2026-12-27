@@ -53,8 +53,8 @@ Paths below start at /api. The id parameter is a MongoDB ObjectId. Both means si
 | POST /leaves | Employee | type, start, end, reason, optional expectedDays (409 on mismatch). The server calculates days using the office policy. |
 | PATCH /leaves/:id | Both | Employee sets Cancelled. Admin (`leaves`) sets Approved or Rejected using status. Rejected requires feedback |
 | PATCH /balances/:id | Admin (`leaves`) | Employee id in path. casual, sick, paid remaining days (`0..365`) |
-| POST /salary | Admin (`salary`) | employee, month, allowances, bonus, deductions (validated finite integers `0..1e9`) |
-| PATCH /salary/:id | Admin (`salary`) | Empty object marks paid (`409` if already paid) |
+| POST /drafts or /salary | Admin (`salary`) | Creates a private payroll draft using employee, month, allowances, bonus, deductions (validated finite integers `0..1e9`) |
+| PATCH /salary/:id | Admin (`salary`) | Optional reference (max 100 characters) marks paid (`409` if already paid) |
 | GET /salary/:id/slip | Both (`salary` or `reports` for Admin) | Base64 PDF in data, ownership checked |
 | POST /tasks | Admin (`tasks`) | employee, title, description, priority, deadline |
 | PATCH /tasks/:id | Both | Admin (`tasks`) can edit assignment and fields. Employee can change status and remarks |
@@ -89,3 +89,17 @@ curl -i http://localhost:7800/api/auth/login \
 ```
 
 Keep the returned tokens private. For example, store the access token temporarily in a shell variable and run `curl -H "Authorization: Bearer $TOKEN" http://localhost:7800/api/dashboard`.
+
+## Workflow endpoints
+
+All paths below use the existing /api prefix, bearer session and mutation header. GET /dashboard includes scoped reviews, document metadata, contacts, history and reminders. HR receives staff, leave managers receive team data and payroll managers receive drafts. Only the super admin receives the complete audit trail.
+
+| Endpoint | Access | Request and behavior |
+|---|---|---|
+| PATCH /contact | Employee portal | name, relationship, phone. Saves the caller's emergency contact. |
+| POST /documents | Employee portal | Multipart document (JPEG or PNG, 2 MiB and 16 megapixels maximum), category (Identity, Education, Employment), optional expiry (YYYY-MM-DD). Re-encodes to JPEG, maximum 2400px per side. |
+| GET /documents/:id | Owner or employees admin | Base64 JPEG image and version for the reviewed upload. No public file URL. |
+| PATCH /documents/:id | employees admin | version from preview, status Verified or Rejected and rejection feedback. Cannot review own file. |
+| POST /reviews | Employee portal | reason and either date, startTime, endTime (HH:mm IST) or leave (approved future leave ID). |
+| PATCH /reviews/:id | attendance or leaves admin according to request | status Approved or Rejected, feedback required for rejection. No self-review. |
+| PATCH /drafts/:id | salary admin | decision Approve or Discard. Approval creates the finalized salary with the draft ID and issues a notification. A salary revision can invalidate a draft. |

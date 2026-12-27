@@ -1,3 +1,4 @@
+import Workflow from "../../components/Workflow/Workflow"
 import { useState } from "react"
 import { employees as api, promoteEmployee, resendInvite, uploadPhoto } from "../../api/employeeApi"
 import Table, { Details, badge, person } from "../../components/Table/Table"
@@ -67,6 +68,7 @@ export default function Employees(props) {
           + Add employee
         </button>
       </div>
+      <Workflow {...props} />
       <div className="tools">
         <select aria-label="Department" value={dept} onChange={(e) => set(e.target.value)}>
           <option value="">All departments</option>

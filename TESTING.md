@@ -51,3 +51,7 @@ Open Holidays in both portals. Check month navigation across December and Januar
 ### Task views
 
 With isolated demo data, open Tasks in both portals. Check overdue, today, the next seven days, later and completed counts. Filter by priority and a deadline group, then switch between Deadlines, Kanban and List. Verify the same tasks remain. Clear an empty search. Open task details, update an employee task to Completed with remarks, then refresh the admin page and search for those remarks. Confirm the task moved out of its previous deadline group.
+
+### HR workflow checks
+
+Use the isolated backend suite for ownership, duplicate correction submissions, rejection and resubmission, leave refund idempotency, photo document verification, HR permission boundaries, draft approval restrictions and payment references. For manual tests use only synthetic records. In two separate portals, submit an emergency contact and an image, approve the image as HR, and refresh My Profile. Submit a past shift correction and check that approval updates attendance. Approve a future leave, submit a cancellation, approve it and inspect the balance. Choose an unused payroll month, check that the draft is hidden from the employee, finalize it, record a payment and verify the audit entries. Revise basic pay and compare the prior payslip against the saved snapshot.

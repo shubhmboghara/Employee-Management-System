@@ -1,3 +1,4 @@
+import { workflowData } from "./workflow.service.js"
 import {
   Attendance,
   Task,
@@ -14,7 +15,7 @@ import {
 import { adminPermissions } from "../models/fields.js"
 import { hasPermission, isAdminPortal } from "../middleware/auth.middleware.js"
 import { office, getAllEmployeesService, getAdminsService } from "./employee.service.js"
-import { today } from "../utils/date.js"
+import { today, shift } from "../utils/date.js"
 import { listRecords } from "./attendance.service.js"
 export const collections = {
   tasks: Task,
@@ -112,5 +113,37 @@ export const getDashboardService = async (body, user) => {
       (a, b) => ts(b.createdAt) - ts(a.createdAt),
     )
   }
-  return data
+  const workflow = await workflowData(user)
+  const due = shift(data.today, 30)
+  const reminders = (workflow.documents || [])
+    .filter((file) => file.expiry && file.expiry <= due)
+    .map((file) => ({
+      _id: "expiry-" + file.id,
+      synthetic: true,
+      category: "document",
+      link: admin ? "/employees" : "/profile",
+      createdAt: file.updatedAt,
+      message:
+        (admin
+          ? (workflow.staff.find((person) => person.id === String(file.employee))?.name ||
+              "Employee") + " · "
+          : "") +
+        file.category +
+        (file.expiry < data.today ? " expired " : " expires ") +
+        file.expiry,
+    }))
+  if (admin) {
+    for (const request of workflow.reviews.filter((row) => row.status === "Pending")) {
+      reminders.push({
+        _id: "review-" + request.id,
+        synthetic: true,
+        category: "review",
+        link: request.kind === "Attendance" ? "/attendance" : "/leaves",
+        createdAt: request.createdAt,
+        message: request.kind + " request · " + request.employee?.name + " · " + request.date,
+      })
+    }
+  }
+  data.notifications = [...reminders, ...data.notifications]
+  return { ...data, ...workflow }
 }

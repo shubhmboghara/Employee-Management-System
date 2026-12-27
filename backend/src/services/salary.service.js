@@ -1,3 +1,5 @@
+import { SalaryDraft } from "../models/salary.model.js"
+import { audit } from "./audit.service.js"
 import PDFDocument from "pdfkit"
 import { Salary, Notification, User } from "../models/index.js"
 import { transaction } from "../config/db.js"
@@ -42,9 +44,7 @@ const buildSlipPdf = (record) => {
 
   // Employee Info Card
   const cardTop = 114
-  doc
-    .roundedRect(48, cardTop, contentWidth, 68, 8)
-    .fillAndStroke("#f8fafc", "#e2e8f0")
+  doc.roundedRect(48, cardTop, contentWidth, 68, 8).fillAndStroke("#f8fafc", "#e2e8f0")
 
   doc
     .fillColor("#0f172a")
@@ -109,10 +109,15 @@ const buildSlipPdf = (record) => {
       .fillColor(row.highlight ? "#1e1b4b" : "#0f172a")
       .font(row.highlight ? "Helvetica-Bold" : "Helvetica")
       .fontSize(row.highlight ? 12 : 10.5)
-      .text("INR " + Number(record[row.key] || 0).toLocaleString("en-IN"), 64, y + (row.highlight ? 10 : 8), {
-        width: contentWidth - 32,
-        align: "right",
-      })
+      .text(
+        "INR " + Number(record[row.key] || 0).toLocaleString("en-IN"),
+        64,
+        y + (row.highlight ? 10 : 8),
+        {
+          width: contentWidth - 32,
+          align: "right",
+        },
+      )
 
     y += rowHeight
   })
@@ -126,25 +131,21 @@ const buildSlipPdf = (record) => {
       "This is a computer-generated salary slip from Employee Management System (EMS).",
       48,
       y + 32,
-      { width: contentWidth, align: "center" }
+      { width: contentWidth, align: "center" },
     )
 
   doc.end()
   return result
 }
-export const generateSalaryService = async ({
-  employee,
-  month,
-  allowances = 0,
-  bonus = 0,
-  deductions = 0,
-}) => {
-  let empEmail = ""
-  const salary = await transaction(async () => {
+export const generateSalaryService = async (
+  { employee, month, allowances = 0, bonus = 0, deductions = 0 },
+  user,
+) => {
+  return transaction(async () => {
     check(/^\d{4}-(0[1-9]|1[012])$/.test(month), "Invalid month format (use YYYY-MM)")
     check(month <= today().slice(0, 7), "Cannot generate salary for a future month")
-    const { name, email, employeeId, basicSalary, joiningDate } = await employeeById(employee)
-    empEmail = email
+    const { name, employeeId, basicSalary, joiningDate } = await employeeById(employee)
+    check(!(await Salary.exists({ employee, month })), "Already finalized", 409)
     check(month >= joiningDate.slice(0, 7), "Month precedes joining date")
     const a = parseAmount(allowances, "allowances")
     const b = parseAmount(bonus, "bonus")
@@ -152,7 +153,8 @@ export const generateSalaryService = async ({
     const gross = basicSalary + a + b
     check(gross <= 1e9, "Gross salary exceeds maximum allowed amount")
     check(gross >= d, "Deductions exceed gross salary")
-    const created = await Salary.create({
+    const draft = await SalaryDraft.create({
+      preparedBy: user.id,
       employee,
       month,
       name,
@@ -164,6 +166,39 @@ export const generateSalaryService = async ({
       gross,
       net: gross - d,
     })
+    await audit(user, employee, "payroll", "Draft created", month + " · " + draft.net)
+    return draft
+  })
+}
+
+export const finalizeService = async ({ decision }, user, id) => {
+  check(["Approve", "Discard"].includes(decision))
+  let empEmail = ""
+  const salary = await transaction(async () => {
+    const draft = found(await SalaryDraft.findOneAndDelete({ _id: id }).lean())
+    const { employee, month, preparedBy, ...values } = draft
+    await audit(user, employee, "payroll", decision + " draft", month + " · " + draft.net)
+    if (decision === "Discard") return null
+    check(
+      String(employee) !== user.id && (user.isSuperAdmin || String(preparedBy) !== user.id),
+      "A different payroll administrator must approve",
+      403,
+    )
+    const emp = await employeeById(employee)
+    check(
+      emp.basicSalary === draft.basicSalary && emp.joiningDate.slice(0, 7) <= month,
+      "Employment details changed. Discard and regenerate.",
+      409,
+    )
+    empEmail = emp.email
+    const created = await Salary.create({
+      ...values,
+      employee,
+      month,
+      name: emp.name,
+      approvedBy: user.id,
+      createdAt: new Date(),
+    })
     await Notification.create({
       employee,
       category: "salary",
@@ -171,6 +206,7 @@ export const generateSalaryService = async ({
     })
     return created
   })
+  if (!salary) return null
   const pdf = await buildSlipPdf(salary).catch(() => null)
   const fileName = (salary.employeeId + "-" + salary.month).replace(/[^a-zA-Z0-9_-]/g, "") + ".pdf"
   await sendEmail({
@@ -204,12 +240,19 @@ export const generateSalaryService = async ({
 export const paidService = async (body, user, id) => {
   const existing = found(await Salary.findById(id))
   check(existing.status === "Pending", "Salary already paid", 409)
-  const updated = await Salary.findOneAndUpdate(
-    { _id: id, status: "Pending" },
-    { status: "Paid", paidAt: new Date() },
-    { returnDocument: "after" },
-  )
-  check(updated, "Salary already paid", 409)
+  check(String(existing.employee) !== user.id, "Cannot mark your own pay", 403)
+  const reference = String(body.reference || "").trim()
+  check(reference.length <= 100, "Reference too long")
+  const updated = await transaction(async () => {
+    const paid = await Salary.findOneAndUpdate(
+      { _id: id, status: "Pending" },
+      { status: "Paid", paidAt: new Date(), reference },
+      { returnDocument: "after" },
+    )
+    check(paid, "Salary already paid", 409)
+    await audit(user, paid.employee, "payroll", "Payment recorded", paid.month + " · " + paid.net)
+    return paid
+  })
   const emp = await User.findById(updated.employee).select("email")
   if (emp?.email) {
     const pdf = await buildSlipPdf(updated).catch(() => null)

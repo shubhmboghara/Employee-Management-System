@@ -1,3 +1,4 @@
+import { audit, staffChanges } from "./audit.service.js"
 import { User, Department, Designation, Settings, LeaveBalance, Notification, OTP } from "../models/index.js"
 import { adminPermissions, defaultAdminPermissions } from "../models/fields.js"
 import { transaction } from "../config/db.js"
@@ -31,6 +32,7 @@ export const promoteEmployeeService = async (body, superAdmin, id) => {
     account.session = null
     account.employeeSession = null
     await account.save()
+    await audit(superAdmin, id, "access", "Promoted", account.permissions.join(", "))
     await Notification.create({
       employee: account.id,
       category: "role",
@@ -61,6 +63,7 @@ export const updateAdminPermissionsService = async (body, superAdmin, id) => {
     check(!account.isSuperAdmin, "Super admin always has full access", 403)
     account.permissions = parsePermissions(body.permissions)
     await account.save()
+    await audit(superAdmin, id, "access", "Permissions changed", account.permissions.join(", "))
     await Notification.create({
       employee: account.id,
       category: "role",
@@ -96,6 +99,7 @@ export const demoteAdminService = async (body, superAdmin, id) => {
     account.session = null
     account.employeeSession = null
     await account.save()
+    await audit(superAdmin, id, "access", "Demoted", account.permissions.join(", "))
     await Notification.create({
       employee: account.id,
       category: "role",
@@ -152,7 +156,7 @@ const cleanOptional = (data) => {
   }
   return data
 }
-export const createEmployeeService = async (body) => {
+export const createEmployeeService = async (body, admin) => {
   check(typeof body.basicSalary !== "boolean", "Invalid basicSalary")
   const user = await transaction(async () => {
     const counter = await Settings.findByIdAndUpdate(
@@ -166,6 +170,7 @@ export const createEmployeeService = async (body) => {
     })
     await assignments(employee)
     await employee.save()
+    await audit(admin, employee.id, "career", "Account created", employee.employeeId)
     await LeaveBalance.create({ employee: employee.id })
     return employee
   })
@@ -196,6 +201,7 @@ export const updateEmployeeService = async (body, admin, id) => {
     prevType = ""
   const user = await transaction(async () => {
     const employee = await employeeById(id, false)
+    const before = employee.toObject()
     previousEmail = employee.email
     const wasActive = employee.active
     prevSalary = employee.basicSalary
@@ -219,6 +225,7 @@ export const updateEmployeeService = async (body, admin, id) => {
     if (employee.active && !employee.verified && (emailChanged || reactivated)) needInvite = true
     if (reactivated && employee.verified && !emailChanged) reactivatedVerified = true
     await employee.save()
+    await staffChanges(admin, before, employee)
     return User.findById(id)
   })
   if (emailChanged && previousEmail)
@@ -288,9 +295,14 @@ export const updateEmployeeService = async (body, admin, id) => {
   return user
 }
 export const profileService = async (body, user) => {
+  const before = user.toObject()
   user.set(cleanOptional(pick(body, personal)))
   validate(user)
-  return user.save()
+  return transaction(async () => {
+    await user.save()
+    await staffChanges(user, before, user)
+    return user
+  })
 }
 export const photoService = async (body, user, id, file) => {
   const account = id ? await employeeById(id, false) : user

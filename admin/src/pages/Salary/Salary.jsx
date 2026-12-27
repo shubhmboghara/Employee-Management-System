@@ -1,3 +1,5 @@
+import Workflow from "../../components/Workflow/Workflow"
+import { drafts } from "../../api/workflowApi"
 import { useState, useEffect } from "react"
 import { FiDownload, FiEye, FiExternalLink, FiFileText } from "react-icons/fi"
 import { salaries, downloadSlip, fetchSlipUrl, slipFilename } from "../../api/salaryApi"
@@ -129,7 +131,8 @@ function SlipPreview({ row, notify }) {
     </>
   )
 }
-export default function Salary({ admin, employees, salary = [], edit, notify, title, today }) {
+export default function Salary(props) {
+  const { admin, employees, salary = [], edit, notify, title, today } = props
   const [downloading, setDownloading] = useState("")
   const paidRows = salary.filter((r) => r.status === "Paid")
   const pendingRows = salary.filter((r) => r.status !== "Paid")
@@ -154,7 +157,7 @@ export default function Salary({ admin, employees, salary = [], edit, notify, ti
   function generate() {
     const active = (employees || []).filter((e) => e.active)
     edit({
-      title: "Generate salary",
+      title: "Prepare salary draft",
       fields: [
         ["employee", active],
         "month:month",
@@ -190,9 +193,10 @@ export default function Salary({ admin, employees, salary = [], edit, notify, ti
           </div>
         )
       },
-      action: "Generate",
+      action: "Save draft",
+      message: "Draft saved. Open Payroll review to finalize.",
       submit: (data) =>
-        salaries.create({
+        drafts.create({
           ...data,
           allowances: Number(data.allowances || 0),
           bonus: Number(data.bonus || 0),
@@ -206,7 +210,7 @@ export default function Salary({ admin, employees, salary = [], edit, notify, ti
         <div className="page-head">
           <h1>{title || "Salary Management"}</h1>
           <button type="button" className="primary" onClick={generate}>
-            + Generate salary
+            + New salary draft
           </button>
         </div>
       ) : (
@@ -218,6 +222,7 @@ export default function Salary({ admin, employees, salary = [], edit, notify, ti
           </div>
         )
       )}
+      <Workflow {...props} />
       <div className="salary-summary">
         <div className="salary-stat">
           <span>Total payslips</span>
@@ -260,6 +265,7 @@ export default function Salary({ admin, employees, salary = [], edit, notify, ti
             gross: (r) => <span className="whitespace-nowrap">{inr(r.gross)}</span>,
             net: (r) => <strong className="whitespace-nowrap">{inr(r.net)}</strong>,
             status: (r) => badge(r.status),
+            reference: null,
             paidAt: (r) => (
               <span className="whitespace-nowrap">{r.paidAt ? formatDate(r.paidAt) : "—"}</span>
             ),
@@ -290,7 +296,8 @@ export default function Salary({ admin, employees, salary = [], edit, notify, ti
                     edit({
                       title: "Mark " + row.name + " as paid?",
                       action: "Mark paid",
-                      submit: () => salaries.update(row._id, {}),
+                      fields: ["reference:text:Payment reference:optional"],
+                      submit: (data) => salaries.update(row._id, data),
                     })
                   }
                 >

@@ -1,3 +1,4 @@
+import { audit } from "./audit.service.js"
 import { Attendance, Holiday, Leave, LeaveBalance, Notification, User } from "../models/index.js"
 import { transaction } from "../config/db.js"
 import { check, found, pick } from "../utils/check.js"
@@ -47,7 +48,11 @@ export const checkInService = (body, user) =>
     })
     check(!openShift, "Check out of the previous shift first", 409)
     const existing = await Attendance.findOne({ employee: user.id, date })
-    check(!existing?.leave && existing?.status !== "On Leave", "You are on approved leave today", 409)
+    check(
+      !existing?.leave && existing?.status !== "On Leave",
+      "You are on approved leave today",
+      409,
+    )
     check(
       !existing,
       existing?.checkIn
@@ -86,7 +91,10 @@ export const checkOutService = async (body, user) => {
   check(updated, "Already checked out", 409)
   return updated
 }
-export const correctService = async ({ employee, date, status, reason, startTime, endTime }) => {
+export const correctService = async (
+  { employee, date, status, reason, startTime, endTime },
+  actor,
+) => {
   const user = await employeeRecordById(employee, false)
   check(
     validDate(date) && date >= user.joiningDate && date <= today() && status !== "On Leave",
@@ -102,11 +110,22 @@ export const correctService = async ({ employee, date, status, reason, startTime
   const existing = await Attendance.findOne({ employee, date })
   check(!existing?.leave && existing?.status !== "On Leave", "Approved leave takes precedence", 409)
   const stamp = (time) => (working ? new Date(date + "T" + time + ":00+05:30") : null)
-  const saved = await Attendance.findOneAndUpdate(
-    { employee, date, leave: null },
-    { employee, date, status, reason, checkIn: stamp(startTime), checkOut: stamp(endTime) },
-    { returnDocument: "after", upsert: true, runValidators: true },
-  )
+  check(employee !== actor.id, "Cannot correct your own attendance", 403)
+  const saved = await transaction(async () => {
+    const corrected = await Attendance.findOneAndUpdate(
+      { employee, date, leave: null },
+      { employee, date, status, reason, checkIn: stamp(startTime), checkOut: stamp(endTime) },
+      { returnDocument: "after", upsert: true, runValidators: true },
+    )
+    await audit(
+      actor,
+      employee,
+      "attendance",
+      "Attendance corrected",
+      date + " · " + status + (working ? " " + startTime + "–" + endTime : ""),
+    )
+    return corrected
+  })
   await sendEmail({
     to: user.email,
     subject: "EMS • Attendance updated for " + date,
@@ -128,7 +147,9 @@ const leaveDates = async (start, end, policy, status = 400) => {
   check(days <= 366, "Maximum 366 days per request")
   const dates = Array.from({ length: days }, (_, i) => shift(start, i))
   const settings = await office()
-  const holidays = await Holiday.find({ date: { $gte: start, $lte: end } }).select("date").lean()
+  const holidays = await Holiday.find({ date: { $gte: start, $lte: end } })
+    .select("date")
+    .lean()
   const holidaySet = new Set(holidays.map((h) => h.date))
   if (days === 1 && holidaySet.has(start))
     check(false, "Selected date is a company holiday", status)
@@ -150,8 +171,11 @@ export const applyService = async ({ type, start, end, reason, expectedDays }, u
     )
     const { leavePolicy, dates } = await leaveDates(start, end)
     const days = dates.length
-    check(expectedDays === undefined || Number(expectedDays) === days,
-      "Office calendar changed. Refresh and review the leave dates.", 409)
+    check(
+      expectedDays === undefined || Number(expectedDays) === days,
+      "Office calendar changed. Refresh and review the leave dates.",
+      409,
+    )
     found(await LeaveBalance.findOneAndUpdate({ employee: user.id }, { $inc: { revision: 1 } }))
     check(
       !(await Leave.exists({
@@ -163,7 +187,15 @@ export const applyService = async ({ type, start, end, reason, expectedDays }, u
       "Overlapping request",
       409,
     )
-    const created = await Leave.create({ employee: user.id, type, start, end, reason, days, leavePolicy })
+    const created = await Leave.create({
+      employee: user.id,
+      type,
+      start,
+      end,
+      reason,
+      days,
+      leavePolicy,
+    })
     const admins = await User.find({
       role: "Admin",
       active: true,
@@ -226,14 +258,19 @@ export const decideService = async ({ status, feedback }, user, id) => {
     }
     const updated = await Leave.findOneAndUpdate(
       { _id: id, status: "Pending", ...own(user) },
-      { status, feedback: admin ? cleanFeedback : "" },
+      { status, decidedAt: new Date(), decidedBy: user.name, feedback: admin ? cleanFeedback : "" },
       { returnDocument: "after", runValidators: true },
     )
     check(updated, "Pending leave unavailable", 409)
     const { employee, type, start, end, days } = updated
+    await audit(user, employee, "leaves", "Leave " + status, start + " – " + end)
     if (status === "Approved") {
       const { dates } = await leaveDates(start, end, updated.leavePolicy, 409)
-      check(dates.length === days, "Calendar changed. Ask the employee to resubmit this request.", 409)
+      check(
+        dates.length === days,
+        "Calendar changed. Ask the employee to resubmit this request.",
+        409,
+      )
       const emp = await employeeRecordById(employee)
       targetEmail = emp.email
       targetName = emp.name
@@ -244,6 +281,7 @@ export const decideService = async ({ status, feedback }, user, id) => {
           { $inc: { [key]: -days } },
         )
         check(balance, "Insufficient balance", 409)
+        await audit(user, employee, "balance", "Leave used", key + " −" + days)
       }
       await Attendance.insertMany(
         dates.map((date) => ({
@@ -324,13 +362,20 @@ export const balanceService = async (body, user, id) => {
   for (const key of ["casual", "sick", "paid"])
     check(body[key] === undefined || typeof body[key] !== "boolean", "Invalid " + key + " balance")
   const emp = await employeeById(id, false)
-  const previous = found(await LeaveBalance.findOne({ employee: id }).lean())
-  const updated = found(
-    await LeaveBalance.findOneAndUpdate({ employee: id }, pick(body, "casual sick paid"), {
-      returnDocument: "after",
-      runValidators: true,
-    }),
-  )
+  const { previous, updated } = await transaction(async () => {
+    const previous = found(await LeaveBalance.findOne({ employee: id }).lean())
+    const updated = found(
+      await LeaveBalance.findOneAndUpdate({ employee: id }, pick(body, "casual sick paid"), {
+        returnDocument: "after",
+        runValidators: true,
+      }),
+    )
+    const changes = ["casual", "sick", "paid"]
+      .filter((key) => previous[key] !== updated[key])
+      .map((key) => key + " " + previous[key] + " → " + updated[key])
+    if (changes.length) await audit(user, id, "balance", "Balance adjusted", changes.join(", "))
+    return { previous, updated }
+  })
   const changed =
     previous.casual !== updated.casual ||
     previous.sick !== updated.sick ||

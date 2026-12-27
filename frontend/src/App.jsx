@@ -1,3 +1,4 @@
+import Workflow from "./components/Workflow/Workflow"
 import Skeleton from "./components/Skeleton/Skeleton"
 import { useEffect, useState, useRef, lazy, Suspense } from "react"
 import { useDispatch, useSelector } from "react-redux"
@@ -102,14 +103,16 @@ export default function App() {
   }, [state])
   useEffect(() => {
     if (!toast.text) return
-    const t = setTimeout(() => setToast((prev) => (prev.id === toast.id ? { id: prev.id, text: "" } : prev)), 3500)
+    const t = setTimeout(
+      () => setToast((prev) => (prev.id === toast.id ? { id: prev.id, text: "" } : prev)),
+      3500,
+    )
     return () => clearTimeout(t)
   }, [toast.id, toast.text])
   if (state === "checking")
     return <div className="session-progress" role="progressbar" aria-label="Checking session" />
   if (state === "login") return <Login onSignedIn={signedIn} />
-  if (state === "loading")
-    return <Skeleton full path={pathname} admin={false} />
+  if (state === "loading") return <Skeleton full path={pathname} admin={false} />
   if (state === "error")
     return (
       <main className="signin">
@@ -185,7 +188,16 @@ export default function App() {
           <Suspense fallback={<Skeleton path={pathname} admin={false} />}>
             <Routes>
               {routes.map(([path, name, Icon, Page]) => (
-                <Route key={path} path={path} element={<Page {...props} section={path.slice(1)} />} />
+                <Route
+                  key={path}
+                  path={path}
+                  element={
+                    <>
+                      <Workflow key={path} {...props} section={path.slice(1)} />
+                      <Page {...props} section={path.slice(1)} />
+                    </>
+                  }
+                />
               ))}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
@@ -204,7 +216,11 @@ export default function App() {
           )}
         </Modal>
       )}
-      {toast.text && <div className="toast" role="status">{toast.text}</div>}
+      {toast.text && (
+        <div className="toast" role="status">
+          {toast.text}
+        </div>
+      )}
     </div>
   )
 }

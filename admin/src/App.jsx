@@ -1,3 +1,4 @@
+import Workflow from "./components/Workflow/Workflow"
 import Skeleton from "./components/Skeleton/Skeleton"
 import { useEffect, useState, useRef, lazy, Suspense } from "react"
 import { useDispatch, useSelector } from "react-redux"
@@ -121,8 +122,7 @@ export default function App() {
   if (state === "checking")
     return <div className="session-progress" role="progressbar" aria-label="Checking session" />
   if (state === "login") return <Login onSignedIn={signedIn} />
-  if (state === "loading")
-    return <Skeleton full path={pathname} admin={true} />
+  if (state === "loading") return <Skeleton full path={pathname} admin={true} />
   if (state === "error")
     return (
       <main className="signin">
@@ -214,7 +214,14 @@ export default function App() {
                 <Route
                   key={path}
                   path={path}
-                  element={<Page {...props} title={name} section={path.slice(1)} />}
+                  element={
+                    <>
+                      {!["/employees", "/salary"].includes(path) && (
+                        <Workflow key={path} {...props} section={path.slice(1)} />
+                      )}
+                      <Page {...props} title={name} section={path.slice(1)} />
+                    </>
+                  }
                 />
               ))}
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -234,7 +241,11 @@ export default function App() {
           )}
         </Modal>
       )}
-      {toast.text && <div className="toast" role="status">{toast.text}</div>}
+      {toast.text && (
+        <div className="toast" role="status">
+          {toast.text}
+        </div>
+      )}
     </div>
   )
 }

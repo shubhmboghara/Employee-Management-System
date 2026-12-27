@@ -1,3 +1,4 @@
+import { audit } from "./audit.service.js"
 import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
 import { randomInt, randomUUID, createHmac, timingSafeEqual } from "node:crypto"
@@ -88,6 +89,7 @@ export const resetService = async ({ email, password, otp }) => {
       { _id: user.id },
       { password: hashed, verified: true, session: null, employeeSession: null },
     )
+    if (!wasVerified) await audit(user, user.id, "career", "Account activated")
   })
   await sendEmail({
     to: user.email,
