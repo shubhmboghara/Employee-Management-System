@@ -1,4 +1,5 @@
-import { Details, person } from "../../components/Table/Table"
+import ProfileSheet from "../../components/ProfileSheet/ProfileSheet"
+import { FiCamera, FiEdit2 } from "react-icons/fi"
 import { updateProfile, uploadPhoto } from "../../api/employeeApi"
 const personal = [
   "phone:tel:Phone:optional",
@@ -12,7 +13,7 @@ const personal = [
 function Photo({ run, notify }) {
   return (
     <label className="photo">
-      Upload photo
+      <FiCamera aria-hidden="true" /> Upload photo
       <input
         type="file"
         className="sr-only"
@@ -31,27 +32,18 @@ function Photo({ run, notify }) {
     </label>
   )
 }
-export default function Profile({ user, edit, run, notify }) {
+export default function Profile({ user, edit, run, notify, settings, manager }) {
   return (
-    <section className="panel max-w-2xl">
-      <div className="row flex-wrap">
-        {person(user)}
-        <Photo run={run} notify={notify} />
-        <button
-          className="primary"
-          onClick={() =>
-            edit({
-              title: "Personal information",
-              fields: personal,
-              initial: user,
-              submit: updateProfile,
-            })
-          }
-        >
-          Edit profile
-        </button>
-      </div>
-      <Details record={user} />
-    </section>
+    <ProfileSheet user={user} manager={manager} settings={settings}>
+      <Photo run={run} notify={notify} />
+      <button className="primary" onClick={() => edit({
+        title: "Personal information",
+        fields: personal,
+        initial: user,
+        submit: updateProfile,
+      })}>
+        <FiEdit2 aria-hidden="true" /> Edit profile
+      </button>
+    </ProfileSheet>
   )
 }

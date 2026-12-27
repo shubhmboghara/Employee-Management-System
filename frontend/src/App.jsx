@@ -199,8 +199,9 @@ export default function App() {
                   path={path}
                   element={
                     <>
-                      <Workflow key={path} {...props} section={path.slice(1)} />
+                      {path !== "/profile" && <Workflow key={path} {...props} section={path.slice(1)} />}
                       <Page {...props} section={path.slice(1)} />
+                      {path === "/profile" && <Workflow {...props} section="profile" />}
                     </>
                   }
                 />

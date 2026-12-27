@@ -1,7 +1,9 @@
+import ProfileSheet from "../../components/ProfileSheet/ProfileSheet"
+import { FiCamera, FiEdit2 } from "react-icons/fi"
 import Workflow from "../../components/Workflow/Workflow"
 import { useState } from "react"
 import { employees as api, promoteEmployee, resendInvite, uploadPhoto } from "../../api/employeeApi"
-import Table, { Details, badge, person } from "../../components/Table/Table"
+import Table, { badge, person } from "../../components/Table/Table"
 import { PermissionPicker } from "../Admins/Admins"
 import { DEFAULT_ADMIN_PERMISSIONS } from "../../utils/rbac"
 export const personal = [
@@ -16,7 +18,7 @@ export const personal = [
 export function Photo({ id, run, notify }) {
   return (
     <label className="photo">
-      Upload photo
+      <FiCamera aria-hidden="true" /> Upload photo
       <input
         type="file"
         className="sr-only"
@@ -108,19 +110,16 @@ export default function Employees(props) {
               className="btn-outline"
               onClick={() =>
                 edit({
-                  title: row.name,
+                  title: "Employee profile",
+                  className: "modal-wide",
                   content: (
-                    <>
-                      <div className="flex items-center gap-3 mb-4">
-                        {row.image ? (
-                          <img src={row.image} alt={row.name} className="w-12 h-12 rounded-full object-cover" />
-                        ) : (
-                          <b className="avatar w-12 h-12">{row.name[0]}</b>
-                        )}
-                        <Photo id={row._id} run={run} notify={notify} />
-                      </div>
-                      <Details record={row} />
-                    </>
+                    <ProfileSheet user={row} settings={props.settings}
+                      manager={employees.find(e => e._id === row.manager && e.active)}>
+                      <Photo id={row._id} run={run} notify={notify} />
+                      <button className="primary" onClick={() => employeeForm(props, row)}>
+                        <FiEdit2 aria-hidden="true" /> Edit employee
+                      </button>
+                    </ProfileSheet>
                   ),
                 })
               }

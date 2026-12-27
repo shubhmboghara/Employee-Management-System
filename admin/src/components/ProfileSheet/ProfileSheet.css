@@ -1,0 +1,60 @@
+.profile-sheet {
+  container-type: inline-size;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.profile-identity.panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+}
+.profile-identity > :is(.avatar, img) {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--brand);
+  font-size: 2rem;
+}
+.profile-name h2 { font-size: 1.42rem; line-height: 1.25; }
+.profile-name p { margin: 5px 0; font-size: .97rem; }
+.profile-name strong { color: var(--brand); font-size: .84rem; letter-spacing: .04em; }
+.profile-controls { display: flex; gap: 10px; flex-wrap: wrap; }
+.profile-controls .photo { margin: 0; cursor: pointer; }
+.profile-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.profile-info h3 { display: flex; align-items: center; gap: 11px; font-weight: 650; font-size: 1.06rem; margin-bottom: 16px; }
+.profile-info h3 svg { background: var(--tint); color: var(--brand); border-radius: 10px; width: 36px; height: 36px; padding: 9px; }
+.profile-info dl { display: grid; gap: 0; }
+.profile-info dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-block: 13px;
+  font-size: .93rem;
+}
+.profile-info dl > div:last-child { padding-bottom: 0; }
+.profile-info dd { font-weight: 550; text-align: left; margin: 0; }
+.profile-info dd span { color: var(--muted); font-weight: 400; }
+.profile-sheet > .profile-info dl { grid-template-columns: 2fr 1fr 1fr 1fr; }
+.profile-sheet > .profile-info dl > div { grid-template-columns: minmax(0,1fr); padding: 14px 12px 0 0; gap: 5px; }
+@container (max-width: 750px) {
+  .profile-identity.panel { grid-template-columns: auto minmax(0,1fr); gap: 14px; }
+  .profile-controls { grid-column: 1 / -1; }
+  .profile-controls > * { flex: 1 1 auto; }
+  .profile-columns { grid-template-columns: minmax(0,1fr); }
+  .profile-sheet > .profile-info dl { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .profile-identity > :is(.avatar, img) { height: 62px; width: 62px; }
+}
+@container (max-width: 420px) {
+  .profile-name h2 { font-size: 1.17rem; }
+  .profile-info dl > div { grid-template-columns: minmax(0,1fr); gap: 4px; padding-block: 10px; }
+  .profile-info dt { font-size: .83rem; }
+  .profile-name .flex { gap: 5px; }
+  .profile-sheet .panel { padding: 16px; }
+}

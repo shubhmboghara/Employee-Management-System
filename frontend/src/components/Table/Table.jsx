@@ -41,7 +41,7 @@ export const badge = (status) => {
   const s = String(status || "")
   return <span className={"badge " + s.split(" ")[0]}>{s}</span>
 }
-function Avatar({ user }) {
+export function Avatar({ user }) {
   const [broken, setBroken] = useState(false)
   if (user?.image && !broken)
     return <img alt="" src={user.image} onError={() => setBroken(true)} />
@@ -56,36 +56,6 @@ export const person = (user) => (
     </div>
   </div>
 )
-const hiddenKeys = new Set([
-  "image",
-  "isSuperAdmin",
-  "manager",
-  "permissions",
-  "active",
-  "verified",
-  "createdAt",
-  "updatedAt",
-])
-const formatDetail = (key, value) => {
-  if (key === "basicSalary") return inr(value)
-  if (key.endsWith("Date") && typeof value === "string") return formatDate(value)
-  if (Array.isArray(value)) return value.join(", ") || "—"
-  return value?.name ?? String(value)
-}
-export function Details({ record }) {
-  return (
-    <dl>
-      {Object.entries(record)
-        .filter(([key, value]) => !key.startsWith("_") && value != null && !hiddenKeys.has(key))
-        .map(([key, value]) => (
-          <div key={key} className="row border-b border-neutral-400/20 py-2">
-            <dt>{label(key)}</dt>
-            <dd>{formatDetail(key, value)}</dd>
-          </div>
-        ))}
-    </dl>
-  )
-}
 const searchable = (row, keys) =>
   keys
     .map((k) => {

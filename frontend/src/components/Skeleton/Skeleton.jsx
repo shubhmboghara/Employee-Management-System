@@ -124,10 +124,18 @@ export default function Skeleton({ path = "/", admin = true, full = false }) {
           </section>
         ))
       ) : path === "/profile" ? (
-        <section className="panel max-w-2xl space-y-6">
-          <Block size="size-16 rounded-full" />
-          {[1, 2, 3, 4].map((i) => <Block key={i} size="w-2/3" />)}
-        </section>
+        <>
+          <section className="panel flex items-center gap-4">
+            <Block size="size-16 rounded-full" />
+            <Block size="w-1/3 h-6" />
+          </section>
+          <div className="pairs">
+            {[1, 2].map(i => <section className="panel space-y-6" key={i}>
+              <Block size="w-1/3 h-6" />
+              {[1, 2, 3, 4, 5].map(j => <Block key={j} size="w-full" />)}
+            </section>)}
+          </div>
+        </>
       ) : path === "/settings" ? (
         <div className="pairs">
           {[1, 2].map((i) => (
