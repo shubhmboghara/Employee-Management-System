@@ -53,6 +53,7 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
         <button type="button" onClick={toggle} aria-label="Menu">
           <FiMenu />
         </button>
+        <strong className="sm:hidden text-base tracking-tight">EMS</strong>
         <p className="hidden sm:block">
           {user.role}　/　<strong>{title}</strong>
         </p>

@@ -1526,7 +1526,7 @@ dl dd {
   text-align: right;
   overflow-wrap: anywhere;
 }
-@media screen and (max-width: 760px) {
+@media screen and (max-width: 1024px) {
   .record-search, .record-pages, .page-head > .flex {
     flex-wrap: wrap;
   }
@@ -1699,7 +1699,7 @@ dl dd {
   outline-offset: 4px;
   border-radius: 8px;
 }
-@media screen and (max-width: 760px) {
+@media screen and (max-width: 1024px) {
   .record-table tbody tr td[data-label="Timeline"] {
     display: grid;
     text-align: left;
@@ -1713,4 +1713,60 @@ dl dd {
 .request-states button:is(:hover,[aria-pressed=true]) { background: var(--tint); color: var(--brand); border-color: #7665dc60; }
 @media (max-width: 540px) {
   .request-states button { flex-basis: 115px; padding: 9px; font-size: .86rem; }
+}
+
+@media screen and (max-width: 1023px) {
+  .workspace > header {
+    position: sticky;
+    top: 0;
+    height: 58px;
+    padding-inline: 10px;
+  }
+  .workspace > header > div:first-child { gap: 6px; }
+  .workspace > header > div > button { min-height: 44px; min-width: 44px; padding: 6px; }
+  .workspace > header > div > button > svg:first-child { font-size: 20px; }
+  .workspace > header button span.text-left {
+    max-width: 25vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  aside { overscroll-behavior: contain; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  body:has(aside.shown) { overflow: hidden; }
+  button.overlay { background: #10112366; border-radius: 0; }
+  html { scroll-padding-top: 70px; }
+}
+@media screen and (min-width: 700px) and (max-width: 1024px) {
+  .record-table tbody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 12px;
+  }
+  .record-table tbody tr + tr { margin-top: 0; }
+  .record-table tbody tr:only-child { grid-column: 1 / -1; }
+}
+@media screen and (max-width: 720px) {
+  .salary-summary { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
+  .salary-stat { padding: 12px; overflow-wrap: anywhere; }
+  .salary-stat span { font-size: .69rem; letter-spacing: .025em; }
+  .salary-stat strong { font-size: clamp(1rem, 5vw, 1.3rem); }
+  .salary-stat:first-child {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    grid-column: 1 / -1;
+    padding-block: 8px;
+  }
+  .salary-stat:first-child strong { margin: 0; font-size: 1rem; }
+  .salary-stat:first-child p { margin: 0 0 0 auto; text-align: right; }
+  .record-search input { width: 100%; min-width: 0; }
+  .record-actions button, .record-pages button { min-height: 42px; }
+}
+@media screen and (max-width: 639px) {
+  .workspace > header > div:last-of-type { gap: 0; }
+  .content { padding: 16px 14px 32px; gap: 14px; }
+  .content h1 { font-size: clamp(1.32rem, 6vw, 1.55rem); line-height: 1.25; }
+  .overview > .primary, .desk-welcome > .primary { width: 100%; }
+  .record-search > p { font-size: .77rem; }
+  dialog { max-height: 90dvh; overscroll-behavior: contain; }
 }

@@ -67,3 +67,19 @@
 .desk-tasks progress::-webkit-progress-bar { background: var(--line); }
 .desk-tasks progress::-webkit-progress-value { background: var(--brand); }
 .desk-tasks progress::-moz-progress-bar { background: var(--brand); }
+@media screen and (max-width: 639px) {
+  .desk-welcome { gap: 10px; }
+  .desk-welcome > div > div { font-size: .83rem; }
+  .desk-reminder { padding: 12px; gap: 8px; }
+  .desk-reminder > svg { display: none; }
+  .desk-reminder p { font-size: .83rem; flex-basis: 145px; }
+  .desk-reminder button { padding-inline: 9px; font-size: .82rem; }
+}
+@media screen and (min-width: 360px) and (max-width: 639px) {
+  .desk-chart { grid-template-columns: 37% 1fr; gap: 8px; }
+  .desk-donut { padding: 12%; }
+  .desk-donut strong { font-size: 1.45rem; }
+  .desk-donut p { font-size: .66rem; }
+  .desk-chart button { gap: 5px; padding: 2px; font-size: .81rem; }
+  .desk-chart small { width: 30px; }
+}

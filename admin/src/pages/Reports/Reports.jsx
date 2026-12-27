@@ -56,7 +56,7 @@ export default function Reports(props) {
   }
   return (
     <>
-      <div className="tools">
+      <div className="tools report-filters">
         <label>
           Report
           <select value={type} onChange={(e) => choose(e.target.value)}>
