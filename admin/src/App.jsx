@@ -222,10 +222,11 @@ export default function App() {
                   path={path}
                   element={
                     <>
-                      {!["/employees", "/salary"].includes(path) && (
+                      {!["/employees", "/salary", "/attendance"].includes(path) && (
                         <Workflow key={path} {...props} section={path.slice(1)} />
                       )}
                       <Page {...props} title={name} section={path.slice(1)} />
+                      {path === "/attendance" && <Workflow {...props} section="attendance" />}
                     </>
                   }
                 />

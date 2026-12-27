@@ -8,7 +8,8 @@ import "./Attendance.css"
 function duration(row) {
   if (!row?.checkIn) return "—"
   if (hours(row) === "Missing checkout") return "Missing checkout"
-  const minutes = Math.max(0, Math.floor((Date.parse(row.checkOut) || Date.now()) / 60000 - Date.parse(row.checkIn) / 60000))
+  const end = row.checkOut ? Date.parse(row.checkOut) : Date.now()
+  const minutes = Math.max(0, Math.floor((end - Date.parse(row.checkIn)) / 60000))
   return Math.floor(minutes / 60) + "h " + (minutes % 60) + "m"
 }
 
@@ -147,7 +148,7 @@ export default function Attendance(props) {
                 const row = byDate.get(day)
                 return (
                   <button key={day} style={i === 0 ? { gridColumnStart: first.getUTCDay() + 1 } : undefined}
-                    aria-label={formatDate(day) + (row ? " · " + row.status : "")}
+                     title={row?.status} aria-label={formatDate(day) + (row ? " · " + row.status : "")}
                     aria-current={day === today ? "date" : undefined}
                     aria-pressed={day === date} onClick={() => select(day === today ? "" : day)}>
                     {i + 1}
