@@ -33,4 +33,5 @@ export const User = model("User", {
   state: String,
   pin: { type: String, match: /^[1-9]\d{5}$/ },
   image: String,
+  cardPhoto: { type: Buffer, select: false },
 })

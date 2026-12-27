@@ -32,6 +32,7 @@ export default function ProfileSheet({ user, manager, settings, children }) {
           </div>
           <p>{[user.designation?.name, user.department?.name].filter(Boolean).join(" · ")}</p>
           <strong>{user.employeeId}</strong>
+          {!user.image && <p>Photo required for onboarding and ID card</p>}
         </div>
         <div className="profile-controls">{children}</div>
       </section>

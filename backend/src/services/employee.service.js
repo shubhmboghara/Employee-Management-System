@@ -1,3 +1,4 @@
+import sharp from "sharp"
 import { audit, staffChanges } from "./audit.service.js"
 import { User, Department, Designation, Settings, LeaveBalance, Notification, OTP } from "../models/index.js"
 import { adminPermissions, defaultAdminPermissions } from "../models/fields.js"
@@ -313,14 +314,30 @@ export const photoService = async (body, user, id, file) => {
         (file.mimetype === "image/png" && bytes.toString("hex", 0, 8) === "89504e470d0a1a0a")),
     "Choose a JPEG or PNG up to 2 MB",
   )
-  check(process.env.IMAGEKIT_PRIVATE_KEY, "Configure ImageKit before uploading", 503)
-  const fileName = account.id + (file.mimetype === "image/png" ? ".png" : ".jpg")
+  const input = sharp(bytes, { limitInputPixels: 25000000, failOn: "warning" })
+  const meta = await input.metadata().catch(() => null)
+  check(meta && file.mimetype === "image/" + meta.format && (meta.pages || 1) === 1,
+    "Use a valid, single-frame JPG or PNG up to 25 megapixels")
+  check(meta.width >= 400 && meta.height >= 400, "Photo must be at least 400 × 400 pixels")
+  const photo = await input.rotate().resize(400, 400, { fit: "cover" })
+    .flatten({ background: "#ffffff" }).jpeg({ quality: 90 }).toBuffer().catch(() => null)
+  check(photo, "Cannot read this photo. Choose another JPG or PNG.")
+  const thumbnail = await sharp(photo).resize(120, 120).jpeg({ quality: 80 }).toBuffer()
+  const image = process.env.IMAGEKIT_PRIVATE_KEY
+    ? await publishPhoto(account.id, photo)
+    : "data:image/jpeg;base64," + thumbnail.toString("base64")
+  // Keep the PDF photo private and update it atomically with the displayed avatar.
+  return found(await User.findByIdAndUpdate(account.id, { image, cardPhoto: photo },
+    { returnDocument: "after", runValidators: true }))
+}
+
+async function publishPhoto(id, bytes) {
+  const fileName = id + ".jpg"
   const form = new FormData()
-  form.append("file", new Blob([bytes], { type: file.mimetype }), fileName)
+  form.append("file", new Blob([bytes], { type: "image/jpeg" }), fileName)
   form.append("fileName", fileName)
   form.append("folder", "/ems")
   form.append("useUniqueFileName", "false")
-  form.append("transformation", JSON.stringify({ pre: "w-400,h-400" }))
   let response
   try {
     response = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
@@ -348,8 +365,7 @@ export const photoService = async (body, user, id, file) => {
     502,
   )
   url.searchParams.set("v", String(Date.now()))
-  account.image = url.toString()
-  return account.save()
+  return url.toString()
 }
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 export const directoryService = (Model, key) => ({

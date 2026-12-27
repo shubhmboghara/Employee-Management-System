@@ -41,3 +41,5 @@ Deactivation invalidates the session and preserves referenced records. Employee 
 - StaffRequest.employee references User. The sparse unique openKey prevents duplicate pending requests per employee, type and date. Decisions and cancellations release the key.
 - Asset.employee references User. Each issue creates a history row. Returning equipment sets returnedAt and releases the unique activeTag.
 - Settings.company and contactEmail supply ID card branding. PDFs are produced on demand.
+
+User.cardPhoto holds the centre-cropped 400 × 400 JPEG for ID generation. It is excluded from ordinary queries. User.image holds the ImageKit URL or a smaller inline thumbnail. New uploads replace both together. Existing ImageKit URLs remain usable for older cards.

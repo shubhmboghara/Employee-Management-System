@@ -101,6 +101,7 @@ function People({
   const records = files.filter((file) => file.employee === person._id)
   const checks = [
     ["Account activated", person.verified],
+    ["Profile photo", person.image],
     ["Phone and address", person.phone && person.address],
     ["Emergency contact", contact],
     ...categories

@@ -1,3 +1,4 @@
+import Photo from "../../components/ProfileSheet/Photo"
 import { useState } from "react"
 import { FiDownload } from "react-icons/fi"
 import { downloadCard } from "../../api/workplaceApi"
@@ -25,11 +26,12 @@ export default function Team(props) {
           <div className="row"><strong>{settings.company}</strong><span>EMPLOYEE ID</span></div>
           <div className="identity-owner">{person(user)}</div>
           <p>{user.designation?.name} · {user.department?.name}</p>
+          {!user.image && <p>Upload your photo to download your employee ID.</p>}
           <div className="row flex-wrap">
             <p>Joined {formatDate(user.joiningDate)}</p>
-            <button className="btn-outline" disabled={busy} aria-busy={busy} onClick={save}>
+            {user.image ? <button className="btn-outline" disabled={busy} aria-busy={busy} onClick={save}>
               <FiDownload /> Download ID
-            </button>
+            </button> : <Photo user={user} edit={props.edit} run={props.run} />}
           </div>
         </section>
         <section className="panel space-y-4">

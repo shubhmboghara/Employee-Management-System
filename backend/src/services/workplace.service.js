@@ -122,22 +122,25 @@ export async function returnAsset(body, user, id) {
 }
 
 export async function idCard(body, user) {
-  const member = found(await staff(user.id).populate("department designation"))
+  const member = found(await staff(user.id).select("+cardPhoto").populate("department designation"))
   const company = await office()
-  let photo
-  if (member.image) {
+  check(member.image, "Upload a profile photo before downloading your ID card", 409)
+  let photo = member.cardPhoto
+  // Older accounts may have only an ImageKit URL.
+  if (!photo) {
     try {
       const url = new URL(member.image)
-      if (url.protocol === "https:" && url.hostname === "ik.imagekit.io") {
+      if (url.protocol === "https:" && url.hostname.endsWith(".imagekit.io")) {
         const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(3000) })
         const length = Number(response.headers.get("content-length"))
         if (response.ok && length > 0 && length <= 2097152)
           photo = await sharp(Buffer.from(await response.arrayBuffer())).resize(180, 180).jpeg().toBuffer()
       }
     } catch {
-      // The card remains downloadable if the image service is offline.
+      photo = null
     }
   }
+  check(photo, "Photo unavailable. Retry or replace your profile photo.", 409)
   const pdf = new PDFDocument({ size: [380, 240], margin: 0 })
   const chunks = []
   const result = new Promise((resolve, reject) => {
@@ -147,9 +150,9 @@ export async function idCard(body, user) {
   })
   pdf.rect(0, 0, 380, 52).fill("#171721")
   pdf.rect(0, 52, 380, 4).fill("#6554e9")
-  if (photo) pdf.image(photo, 276, 76, { width: 82 })
+  pdf.image(photo, 276, 76, { width: 82 })
   const line = (text, y, size, color) =>
-    pdf.fillColor(color).fontSize(size).text(text, 22, y, { width: photo && y >= 78 && y < 169 ? 240 : 336, height: size + 6, ellipsis: true })
+    pdf.fillColor(color).fontSize(size).text(text, 22, y, { width: y >= 78 && y < 169 ? 240 : 336, height: size + 6, ellipsis: true })
   line(company.company, 17, 16, "white")
   line("EMPLOYEE   /   " + member.employeeId, 78, 11, "#5743cc")
   line(member.name, 103, 21, "#191929")

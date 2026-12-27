@@ -1,3 +1,4 @@
+import Photo from "../../components/ProfileSheet/Photo"
 import Workday from "./Workday"
 import { useState, useEffect } from "react"
 import { Link } from "react-router-dom"
@@ -380,6 +381,15 @@ export default function Dashboard(props) {
         </div>
       </section>
       <>
+          {!user.image && (
+            <section className="panel row flex-wrap">
+              <div>
+                <h2>Complete your profile</h2>
+                <p>Add a photo to finish this onboarding step and unlock your ID card in My Team.</p>
+              </div>
+              <Photo user={user} edit={edit} run={props.run} />
+            </section>
+          )}
           <div className="tools">
             <button
               type="button"

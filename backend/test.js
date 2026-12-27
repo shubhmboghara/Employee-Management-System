@@ -16,6 +16,7 @@ process.env.mongoDb = process.env.mongoDb.replace(
   "/ems_test_" + randomUUID().slice(0, 8),
 )
 process.env.SMTP_URL = ""
+process.env.IMAGEKIT_PRIVATE_KEY = ""
 await connectDB()
 const server = app.listen(0, "127.0.0.1")
 await new Promise((resolve) => server.once("listening", resolve))
@@ -65,7 +66,7 @@ try {
   assert.ok(rootJson.timestamp)
   const healthRes = await fetch(base.replace("/api", "/health"))
   assert.equal(healthRes.status, 200)
-  assert.equal((await healthRes.json()).version, "1.2.0")
+  assert.equal((await healthRes.json()).version, "1.3.0")
   assert.equal((await fetch(base + "/auth/refresh-token", { method: "POST" })).status, 403)
   assert.equal(
     (
@@ -344,7 +345,25 @@ try {
     assert.equal(mine.user.shiftStart, "08:00")
     assert.equal(mine.settings.company, "Example")
     assert.ok(mine.team.length && mine.team.every(person => !("basicSalary" in person || "phone" in person)))
-    assert.equal(Buffer.from(await call(token, "/id-card"), "base64").subarray(0,4).toString(), "%PDF")
+    await call(token, "/id-card", "GET", undefined, 409)
+    const sharp = (await import("sharp")).default
+    async function sendPhoto(width, path = "/profile/photo", auth = token) {
+      const bytes = await sharp({ create: { width, height: 500, channels: 3, background: "blue" } }).png().toBuffer()
+      const form = new FormData()
+      form.append("photo", new Blob([bytes], { type: "image/png" }), "photo.png")
+      return fetch(base + path, { method: "POST", body: form, headers: { Authorization: "Bearer " + auth, "X-EMS": "1" } })
+    }
+    assert.equal((await sendPhoto(399)).status, 400)
+    assert.equal((await sendPhoto(400, "/employees/" + b.user._id + "/photo")).status, 403)
+    const uploaded = await sendPhoto(400)
+    assert.equal(uploaded.status, 200)
+    assert.ok(!(await uploaded.text()).includes("cardPhoto"))
+    const pdf = Buffer.from(await call(token, "/id-card"), "base64")
+    assert.equal(pdf.subarray(0,4).toString(), "%PDF")
+    assert.ok(pdf.includes(Buffer.from("/Subtype /Image")))
+    assert.equal((await sendPhoto(640, "/employees/" + employee + "/photo", admin)).status, 200)
+    await call(b.accessToken, "/id-card", "GET", undefined, 409)
+    console.log("PASS mandatory photo, minimum dimensions, admin replacement, privacy and PDF image")
     const body = { kind: "Work from home", reason: "Travel", date: day }
     const request = await call(token, "/requests", "POST", body, 201)
     await call(token, "/requests", "POST", body, 409)

@@ -1,8 +1,9 @@
+import Photo from "../../components/ProfileSheet/Photo"
 import ProfileSheet from "../../components/ProfileSheet/ProfileSheet"
-import { FiCamera, FiEdit2 } from "react-icons/fi"
+import { FiEdit2 } from "react-icons/fi"
 import Workflow from "../../components/Workflow/Workflow"
 import { useState } from "react"
-import { employees as api, promoteEmployee, resendInvite, uploadPhoto } from "../../api/employeeApi"
+import { employees as api, promoteEmployee, resendInvite } from "../../api/employeeApi"
 import Table, { badge, person } from "../../components/Table/Table"
 import { PermissionPicker } from "../Admins/Admins"
 import { DEFAULT_ADMIN_PERMISSIONS } from "../../utils/rbac"
@@ -15,28 +16,6 @@ export const personal = [
   "state:text:State:optional",
   "pin:text:Pin:optional",
 ]
-export function Photo({ id, run, notify }) {
-  return (
-    <label className="photo">
-      <FiCamera aria-hidden="true" /> Upload photo
-      <input
-        type="file"
-        className="sr-only"
-        accept="image/jpeg,image/png"
-        onChange={(e) => {
-          const file = e.target.files[0]
-          e.target.value = ""
-          if (!file) return
-          if (file.size > 2097152 || !["image/jpeg", "image/png"].includes(file.type))
-            return notify("Choose a JPEG or PNG up to 2 MB")
-          const data = new FormData()
-          data.append("photo", file)
-          run(() => uploadPhoto(id, data), "Photo updated").catch(() => {})
-        }}
-      />
-    </label>
-  )
-}
 export function employeeForm({ edit, departments, designations }, row) {
   edit({
     title: row ? "Edit employee" : "Add employee",
@@ -59,7 +38,7 @@ export function employeeForm({ edit, departments, designations }, row) {
   })
 }
 export default function Employees(props) {
-  const { user, employees, departments, edit, run, notify, title } = props
+  const { user, employees, departments, edit, run, title } = props
   const [dept, set] = useState(""),
     [status, filter] = useState("")
   return (
@@ -115,7 +94,7 @@ export default function Employees(props) {
                   content: (
                     <ProfileSheet user={row} settings={props.settings}
                       manager={employees.find(e => e._id === row.manager && e.active)}>
-                      <Photo id={row._id} run={run} notify={notify} />
+                      <Photo id={row._id} run={run} edit={edit} user={row} />
                       <button className="primary" onClick={() => employeeForm(props, row)}>
                         <FiEdit2 aria-hidden="true" /> Edit employee
                       </button>

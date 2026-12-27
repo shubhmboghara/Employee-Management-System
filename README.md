@@ -63,7 +63,7 @@ Run the last command twice for two independent secrets. Edit `backend/.env` loca
 | TRUST_PROXY | Set to `1` behind a reverse proxy (e.g., Render) for accurate rate limiting |
 | IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY, IMAGEKIT_URL_ENDPOINT | ImageKit API credentials and URL endpoint for employee/profile photo uploads |
 
-Passwords need at least eight characters, including a letter and number, with a maximum of 72 UTF-8 bytes. For local development without SMTP, the server prints activation and reset codes to its own terminal. Keep this terminal private. To deliver mail, configure both SMTP fields. For photo uploads, configure ImageKit and restart the backend. JPEG and PNG files up to 2 MiB are accepted.
+Passwords need at least eight characters, including a letter and number, with a maximum of 72 UTF-8 bytes. For local development without SMTP, the server prints activation and reset codes to its own terminal. Keep this terminal private. To deliver mail, configure both SMTP fields. ImageKit is optional for avatar delivery. Without its private key, the account stores a small JPEG thumbnail in MongoDB.
 
 Choose one seed on a fresh database. Seeds refuse an existing admin.
 
@@ -117,7 +117,7 @@ Each portal uses its own app bundle, port/subdomain, portal-scoped auth endpoint
 
 ## Build and deployment
 
-Run `npm run build` inside both `frontend/` and `admin/`. Serve each `dist/` on its own origin/subdomain with an SPA fallback to `index.html`. When deploying the portals on Vercel and the Express API on Render, add `vercel.json` rewrites proxying `/api/:path*` to Render and leave `VITE_API_BASE_URL` empty so `SameSite=Strict` refresh cookies stay same-origin. Run `npm start` inside `backend/` with `NODE_ENV=production`, `TRUST_PROXY=1`, HTTPS origins in `corsOrigin`, SMTP, and ImageKit configured. Use a separate database and keep secrets in server environment variables. The built-in authentication limiter is per process. Never enable demo seed or console codes in production.
+Run `npm run build` inside both `frontend/` and `admin/`. Serve each `dist/` on its own origin/subdomain with an SPA fallback to `index.html`. When deploying the portals on Vercel and the Express API on Render, add `vercel.json` rewrites proxying `/api/:path*` to Render and leave `VITE_API_BASE_URL` empty so `SameSite=Strict` refresh cookies stay same-origin. Run `npm start` inside `backend/` with `NODE_ENV=production`, `TRUST_PROXY=1`, HTTPS origins in `corsOrigin`, SMTP, and optional ImageKit credentials configured. Use a separate database and keep secrets in server environment variables. The built-in authentication limiter is per process. Never enable demo seed or console codes in production.
 
 ## HR workflows
 
@@ -139,3 +139,6 @@ Deploy the updated backend and install the locked dependencies, including Sharp 
 5. Employees submit work from home, early checkout, equipment and profile correction requests under My Requests. Admins with Employees access reply in Request centre. Approval records a decision. Any required profile change or equipment issue is performed separately. Attendance continues to use actual timestamps.
 
 Dashboards show counts from recorded data. Department results use current active staff and tasks due in the current month. Days worked include late and half days. Recorded hours exclude unfinished shifts. Dashboard, team, request and task pages refresh every 20 seconds while visible and on window focus. Other pages refresh every minute.
+
+### Profile photo and employee ID
+Employees can upload a photo from Dashboard, My Profile or My Team. Admins with Employees access can use Employees → View. Choose a single-frame JPEG or PNG up to 2 MiB, with both dimensions at least 400 px and at most 25 megapixels in total. Review the centre crop before saving. The same photo appears on the profile and ID card. A photo is required for full onboarding and ID download. Signing in and recording attendance remain available without one. Older accounts with unavailable photos should replace them in My Profile.

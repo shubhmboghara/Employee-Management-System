@@ -26,7 +26,7 @@ export async function workflowData(user) {
     data.contacts = await Contact.find(scope)
     if (admin)
       data.staff = await User.find({ employeeId: { $exists: true, $ne: null } })
-        .select("name employeeId phone verified active joiningDate address")
+        .select("name employeeId phone verified active joiningDate address image")
         .sort("name")
   }
   if (can("leaves")) {

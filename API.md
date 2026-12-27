@@ -43,7 +43,7 @@ Paths below start at /api. The id parameter is a MongoDB ObjectId. Both means si
 | PATCH /employees/:id | Admin (`employees`) | Employee fields or active boolean. A new email requires verification |
 | POST /employees/:id/invite | Admin (`employees`) | Empty object. Resends activation OTP for an active, unverified employee (`409` if already verified) |
 | PATCH /profile | Both | Own phone, gender, birthDate, address, city, state, pin (empty strings clear optional fields) |
-| POST /profile/photo | Both | Multipart field photo (JPEG/PNG up to 2 MiB, uploaded to ImageKit) |
+| POST /profile/photo | Both | Multipart field photo (JPEG/PNG up to 2 MiB, minimum 400 × 400, maximum 25 MP) |
 | POST /employees/:id/photo | Admin (`employees`) | Multipart field photo |
 | GET /departments or /designations | Admin (`directory`, `employees`, `attendance`, or `reports`) | List sorted by name |
 | POST, PATCH, DELETE /departments or /designations | Admin (`directory`) | Create/rename with name or delete if unused |
@@ -104,7 +104,7 @@ All paths below use the existing /api prefix, bearer session and mutation header
 | PATCH /reviews/:id | attendance or leaves admin according to request | status Approved or Rejected, feedback required for rejection. No self-review. |
 | PATCH /drafts/:id | salary admin | decision Approve or Discard. Approval creates the finalized salary with the draft ID and issues a notification. A salary revision can invalidate a draft. |
 
-### Workplace endpoints · API 1.2.0
+### Workplace endpoints · API 1.3.0
 
 All routes use the existing authenticated /api prefix. Changes require the X-EMS header.
 
@@ -113,7 +113,7 @@ All routes use the existing authenticated /api prefix. Changes require the X-EMS
 | GET /dashboard | Both | Employee team, manager and own requests/assets. Admin request and asset lists require employees permission. |
 | PATCH /company | settings | company, contactEmail |
 | PATCH /assignments/:id | employees | Replace manager, shiftStart and shiftEnd. Empty values clear overrides. |
-| GET /id-card | Employee portal | Base64 PDF for current employee |
+| GET /id-card | Employee portal | Base64 PDF with employee photo. Returns 409 if missing or unavailable |
 | POST /requests | Employee portal | kind, date (YYYY-MM-DD), reason |
 | PATCH /requests/:id | Owner or employees permission | Owner may submit Cancelled. Reviewer sends Approved or Rejected with response. |
 | POST /assets | employees | employee, name, tag |
