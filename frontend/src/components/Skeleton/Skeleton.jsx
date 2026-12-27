@@ -110,6 +110,12 @@ export default function Skeleton({ path = "/", admin = true, full = false }) {
       {full && !dashboard && <Block size="w-48 h-8" />}
       {dashboard ? (
         <Dashboard admin={admin} />
+      ) : ["/departments", "/designations", "/announcements"].includes(path) ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map(i => <section key={i} className="panel space-y-4">
+            <Block size="size-10" /><Block size="w-2/3" /><Block size="w-full" />
+          </section>)}
+        </div>
       ) : notices ? (
         [1, 2, 3].map((i) => (
           <section className="panel space-y-3" key={i}>
@@ -124,7 +130,7 @@ export default function Skeleton({ path = "/", admin = true, full = false }) {
         </section>
       ) : path === "/settings" ? (
         <div className="pairs">
-          {(admin ? [1, 2] : [1]).map((i) => (
+          {[1, 2].map((i) => (
             <section key={i} className="panel space-y-5">
               <Block size="w-1/3" />
               <Block size="h-10" />
@@ -143,7 +149,7 @@ export default function Skeleton({ path = "/", admin = true, full = false }) {
     <>
       <aside aria-hidden="true" className="pending-sidebar">
         <Block size="w-32 h-8 my-4" />
-        {Array.from({ length: admin ? 12 : 9 }, (_, i) => (
+        {Array.from({ length: admin ? 15 : 11 }, (_, i) => (
           <Block key={i} size="w-4/5 my-4" />
         ))}
       </aside>

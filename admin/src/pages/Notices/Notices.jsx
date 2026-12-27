@@ -1,3 +1,4 @@
+import Bulletin from "./Bulletin"
 import HolidayCalendar from "./HolidayCalendar"
 import { useState } from "react"
 import * as notices from "../../api/noticeApi"
@@ -161,20 +162,7 @@ export default function Notices(props) {
       {holiday ? (
         <HolidayCalendar {...props} selected={selected} select={select} open={open} remove={remove} />
       ) : (
-        <div className="notice-list">
-          {!props.announcements.length && <p>No announcements yet</p>}
-          {props.announcements.map((row) => (
-            <section className="panel" key={row._id}>
-              <p>{formatDate(row.createdAt)}</p>
-              <h2>{row.title}</h2>
-              <div className="whitespace-pre-wrap">{row.message}</div>
-              <div className="flex gap-2 mt-3">
-                <button type="button" className="btn-outline" onClick={() => open(row)}>Edit</button>
-                <button type="button" className="btn-danger" onClick={() => remove(row)}>Delete</button>
-              </div>
-            </section>
-          ))}
-        </div>
+        <Bulletin key={props.announcements[0]?._id} rows={props.announcements} open={open} remove={remove} />
       )}
     </>
   )

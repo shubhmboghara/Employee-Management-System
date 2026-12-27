@@ -1,8 +1,10 @@
+import { useState } from "react"
 import { requests } from "../../api/workplaceApi"
 import Table, { formatDate, badge, person } from "../../components/Table/Table"
 
 export default function Requests({ requests: rows = [], admin, edit, today, user }) {
-  const pending = rows.filter(r => r.status === "Pending").length
+  const [filter, select] = useState("All")
+  const visible = filter === "All" ? rows : rows.filter(r => r.status === filter)
   function create() {
     edit({
       title: "New request",
@@ -29,10 +31,17 @@ export default function Requests({ requests: rows = [], admin, edit, today, user
   return (
     <>
       <div className="row flex-wrap">
-        <p>{pending} pending · Decisions are recorded here. Attendance and profile edits are handled separately.</p>
+        <p>Track approvals here. Attendance and profile changes are handled separately.</p>
         {!admin && <button className="primary" onClick={create}>+ New request</button>}
       </div>
-      <Table rows={rows} emptyText="No requests yet" columns={{
+      <div className="request-states" role="group" aria-label="Request status">
+        {["All", "Pending", "Approved", "Rejected", "Cancelled"].map(status => (
+          <button key={status} aria-pressed={filter === status} onClick={() => select(status)}>
+            {status}<strong>{status === "All" ? rows.length : rows.filter(r => r.status === status).length}</strong>
+          </button>
+        ))}
+      </div>
+      <Table key={filter} rows={visible} emptyText={filter === "All" ? "No requests yet" : "No " + filter.toLowerCase() + " requests"} columns={{
         ...(admin ? { employee: row => person(row.employee) } : {}),
         kind: null, date: row => formatDate(row.date), reason: null,
         status: row => badge(row.status), reviewer: null, response: null,

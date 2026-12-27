@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom"
+import { FiShield } from "react-icons/fi"
 import { useState } from "react"
 import { updateAdminPermissions, demoteAdmin } from "../../api/employeeApi"
 import Table, { badge, person } from "../../components/Table/Table"
@@ -88,84 +90,112 @@ export function PermissionPicker({ initial = [], action = "Save permissions", on
   )
 }
 export default function Admins({ admins = [], edit, run }) {
+  const [scope, select] = useState("All")
+  const scopes = {
+    All: admins,
+    "Super admin": admins.filter(a => a.isSuperAdmin),
+    "Module access": admins.filter(a => !a.isSuperAdmin && a.permissions?.length),
+    "No modules": admins.filter(a => !a.isSuperAdmin && !a.permissions?.length),
+  }
   return (
-    <Table
-      stickyActions
-      searchKeys={["name", "email", "roleLabel", "permLabel", "status"]}
-      rows={admins.map((a) => ({
-        ...a,
-        roleLabel: a.isSuperAdmin ? "Super Admin" : "Admin",
-        permLabel: a.isSuperAdmin
-          ? "Full access"
-          : (a.permissions || []).map((p) => PERMISSION_LABELS[p] || p).join(" "),
-        status: a.active ? "Active" : "Inactive",
-      }))}
-      columns={{
-        name: person,
-        email: null,
-        role: (a) => badge(a.roleLabel),
-        permissions: (a) =>
-          a.isSuperAdmin ? (
-            badge("Full access")
-          ) : a.permissions?.length ? (
-            <div className="flex flex-wrap gap-1">
-              {a.permissions.map((p) => (
-                <span key={p} className="badge">
-                  {PERMISSION_LABELS[p] || p}
-                </span>
-              ))}
-            </div>
+    <>
+      <section className="panel row flex-wrap">
+        <div className="flex items-center gap-4">
+          <FiShield className="size-11 shrink-0 rounded-xl bg-[var(--tint)] p-3 text-[var(--brand)]" />
+          <div>
+            <h2>Admin access</h2>
+            <p>Use Make Admin on an active, verified employee to grant access.</p>
+          </div>
+        </div>
+        <Link to="/employees">View employees →</Link>
+      </section>
+      <div className="request-states" role="group" aria-label="Access level">
+        {Object.entries(scopes).map(([label, list]) => (
+          <button key={label} aria-pressed={scope === label} onClick={() => select(label)}>
+            {label}<strong>{list.length}</strong>
+          </button>
+        ))}
+      </div>
+      <Table
+        key={scope}
+        emptyText="No admins with this access level"
+        stickyActions
+        searchKeys={["name", "email", "roleLabel", "permLabel", "status"]}
+        rows={scopes[scope].map((a) => ({
+          ...a,
+          roleLabel: a.isSuperAdmin ? "Super Admin" : "Admin",
+          permLabel: a.isSuperAdmin
+            ? "Full access"
+            : (a.permissions || []).map((p) => PERMISSION_LABELS[p] || p).join(" "),
+          status: a.active ? "Active" : "Inactive",
+        }))}
+        columns={{
+          name: person,
+          email: null,
+          role: (a) => badge(a.roleLabel),
+          permissions: (a) =>
+            a.isSuperAdmin ? (
+              badge("Full access")
+            ) : a.permissions?.length ? (
+              <div className="flex flex-wrap gap-1">
+                {a.permissions.map((p) => (
+                  <span key={p} className="badge">
+                    {PERMISSION_LABELS[p] || p}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              badge("None")
+            ),
+          status: (a) => badge(a.status),
+        }}
+        actions={(row) =>
+          row.isSuperAdmin ? (
+            <p>Protected</p>
           ) : (
-            badge("None")
-          ),
-        status: (a) => badge(a.status),
-      }}
-      actions={(row) =>
-        row.isSuperAdmin ? (
-          <p>Protected</p>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="btn-outline"
-              onClick={() =>
-                edit({
-                  title: "Permissions · " + row.name,
-                  content: (
-                    <PermissionPicker
-                      initial={row.permissions || []}
-                      onSave={(perms) =>
-                        run(
-                          () => updateAdminPermissions(row._id, perms),
-                          "Permissions updated",
-                        )
-                      }
-                    />
-                  ),
-                })
-              }
-            >
-              Permissions
-            </button>
-            {row.employeeId && (
+            <>
               <button
                 type="button"
-                className="btn-danger"
+                className="btn-outline"
                 onClick={() =>
                   edit({
-                    title: "Revoke admin access for " + row.name + "?",
-                    action: "Revoke Admin",
-                    message: row.name + " returned to Employee",
-                    submit: () => demoteAdmin(row._id),
+                    title: "Permissions · " + row.name,
+                    content: (
+                      <PermissionPicker
+                        initial={row.permissions || []}
+                        onSave={(perms) =>
+                          run(
+                            () => updateAdminPermissions(row._id, perms),
+                            "Permissions updated",
+                          )
+                        }
+                      />
+                    ),
                   })
                 }
               >
-                Revoke Admin
+                Permissions
               </button>
-            )}
-          </>
-        )
-      }
-    />
+              {row.employeeId && (
+                <button
+                  type="button"
+                  className="btn-danger"
+                  onClick={() =>
+                    edit({
+                      title: "Revoke admin access for " + row.name + "?",
+                      action: "Revoke Admin",
+                      message: row.name + " returned to Employee",
+                      submit: () => demoteAdmin(row._id),
+                    })
+                  }
+                >
+                  Revoke Admin
+                </button>
+              )}
+            </>
+          )
+        }
+      />
+    </>
   )
 }

@@ -1723,3 +1723,11 @@ dl dd {
   .workday-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .workday-grid a { font-size: .9rem; padding: 10px; }
 }
+
+.request-states { display: flex; flex-wrap: wrap; gap: 8px; }
+.request-states button { flex: 1 1 135px; justify-content: space-between; border: 1px solid var(--line); padding: 14px; background: var(--card); }
+.request-states strong { font-size: 1.2rem; }
+.request-states button:is(:hover,[aria-pressed=true]) { background: var(--tint); color: var(--brand); border-color: #7665dc60; }
+@media (max-width: 540px) {
+  .request-states button { flex-basis: 115px; padding: 9px; font-size: .86rem; }
+}
