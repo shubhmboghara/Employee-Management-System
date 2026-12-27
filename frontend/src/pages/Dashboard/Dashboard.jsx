@@ -1,3 +1,4 @@
+import Workday from "./Workday"
 import { useState, useEffect } from "react"
 import { Link } from "react-router-dom"
 import {
@@ -406,6 +407,7 @@ export default function Dashboard(props) {
               </button>
             )}
           </div>
+          <Workday {...props} month={month} />
           <div className="pairs">
             <section className="panel">
               <Punch {...props} />

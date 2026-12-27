@@ -129,3 +129,13 @@ Run `npm run build` inside both `frontend/` and `admin/`. Serve each `dist/` on 
 - **Settings → Audit log** is for the super admin. Change history starts when this release is deployed. Older activity is not reconstructed. The dashboard refreshes on focus and periodically while visible.
 
 Deploy the updated backend and install the locked dependencies, including Sharp and its platform binaries, before using the new portal controls. MongoDB must support transactions. No reseeding is needed. Audit and workflow history are included in the dashboard response, so large installations should paginate those queries before scaling.
+
+### Team and request workflows
+
+1. In Admin Settings, enter the company name and contact email for employee ID cards.
+2. Use Employees to set department membership. In Teams & assets, assign an active reporting manager and optional daytime hours in IST. Clear both times to return to office hours. A manager assignment grants no administrative permissions.
+3. Use Assign equipment to issue a tagged item. Mark it returned before issuing the same tag again.
+4. Employees can download their own ID PDF and view their department, manager, hours and equipment under My Team.
+5. Employees submit work from home, early checkout, equipment and profile correction requests under My Requests. Admins with Employees access reply in Request centre. Approval records a decision. Any required profile change or equipment issue is performed separately. Attendance continues to use actual timestamps.
+
+Dashboards show counts from recorded data. Department results use current active staff and tasks due in the current month. Days worked include late and half days. Recorded hours exclude unfinished shifts. Dashboard, team, request and task pages refresh every 20 seconds while visible and on window focus. Other pages refresh every minute.

@@ -7,6 +7,9 @@ const work = (field) => ({
 })
 export const User = model("User", {
   name: text,
+  manager: { ...ref("User"), required: false },
+  shiftStart: String,
+  shiftEnd: String,
   email: { ...text, unique: true, lowercase: true, match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/ },
   password: { type: String, select: false },
   session: { type: String, select: false },

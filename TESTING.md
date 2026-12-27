@@ -55,3 +55,9 @@ With isolated demo data, open Tasks in both portals. Check overdue, today, the n
 ### HR workflow checks
 
 Use the isolated backend suite for ownership, duplicate correction submissions, rejection and resubmission, leave refund idempotency, photo document verification, HR permission boundaries, draft approval restrictions and payment references. For manual tests use only synthetic records. In two separate portals, submit an emergency contact and an image, approve the image as HR, and refresh My Profile. Submit a past shift correction and check that approval updates attendance. Approve a future leave, submit a cancellation, approve it and inspect the balance. Choose an unused payroll month, check that the draft is hidden from the employee, finalize it, record a payment and verify the audit entries. Revise basic pay and compare the prior payslip against the saved snapshot.
+
+### Workplace regression checks
+- Run the backend suite on a local replica set. It checks reporting cycles, team field restrictions, the PDF signature, request ownership and duplicate decisions, equipment isolation and permission boundaries.
+- Open both portals in separate browser sessions. Submit a request from My Requests, approve it in Request centre, and confirm the employee receives the response on the next refresh.
+- Assign a manager, a shift and equipment. Check My Team and download the PDF. Return the item, verify its return date and try assigning its tag again.
+- Check the dashboard and both new pages at 320, 390, 820 and 1390 pixels. Expand department performance and verify Leave overview still has department headcounts.

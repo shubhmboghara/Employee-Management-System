@@ -35,3 +35,9 @@ Deactivation invalidates the session and preserves referenced records. Employee 
 | StaffEvent | Employee and actor refs with timestamp, area, action and selected change details. No update or delete API. |
 | SalaryDraft | Unique employee and month, preparedBy ref and proposed salary values. Removed on discard or atomic conversion into Salary. |
 | Salary | Existing finalized history remains valid. New approvals store approvedBy and payments can carry a reference. |
+
+### Workplace
+- User.manager references another active staff User at assignment. A serialized manager update prevents reporting cycles. Department membership drives the employee directory. User.shiftStart and shiftEnd override office hours. Attendance.scheduledStart and scheduledEnd preserve the shift at check-in.
+- StaffRequest.employee references User. The sparse unique openKey prevents duplicate pending requests per employee, type and date. Decisions and cancellations release the key.
+- Asset.employee references User. Each issue creates a history row. Returning equipment sets returnedAt and releases the unique activeTag.
+- Settings.company and contactEmail supply ID card branding. PDFs are produced on demand.

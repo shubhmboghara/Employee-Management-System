@@ -1,3 +1,4 @@
+import { workplaceData } from "./workplace.service.js"
 import { workflowData } from "./workflow.service.js"
 import {
   Attendance,
@@ -144,6 +145,20 @@ export const getDashboardService = async (body, user) => {
       })
     }
   }
+  const workplace = await workplaceData(user)
+  if (admin) {
+    for (const request of workplace.requests || []) {
+      if (request.status !== "Pending") continue
+      reminders.push({
+        _id: "staff-request-" + request._id,
+        synthetic: true,
+        category: "workplace",
+        link: "/requests",
+        createdAt: request.createdAt,
+        message: request.kind + " · " + request.employee.name + " · " + request.date,
+      })
+    }
+  }
   data.notifications = [...reminders, ...data.notifications]
-  return { ...data, ...workflow }
+  return { ...data, ...workflow, ...workplace }
 }

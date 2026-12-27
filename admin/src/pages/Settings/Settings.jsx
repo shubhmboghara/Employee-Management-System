@@ -1,3 +1,4 @@
+import { saveCompany } from "../../api/workplaceApi"
 import { useState } from "react"
 import Form from "../../components/Form/Form"
 import { auth } from "../../api/authApi"
@@ -80,6 +81,14 @@ export default function Settings({ user, settings, run }) {
             settings={settings}
             run={run}
           />
+        </section>
+      )}
+      {can(user, "settings") && (
+        <section className="panel">
+          <h2>Company details</h2>
+          <p className="mb-5">Shown on employee ID cards and My Team.</p>
+          <Form initial={settings} fields={["company:text:Company name", "contactEmail:email:Company email"]}
+            action="Save company" submit={values => run(() => saveCompany(values))} />
         </section>
       )}
     </div>

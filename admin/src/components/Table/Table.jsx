@@ -59,6 +59,7 @@ export const person = (user) => (
 const hiddenKeys = new Set([
   "image",
   "isSuperAdmin",
+  "manager",
   "permissions",
   "active",
   "verified",

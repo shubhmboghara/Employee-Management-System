@@ -1699,3 +1699,27 @@ dl dd {
     gap: 4px;
   }
 }
+
+.workday { overflow-wrap: anywhere; }
+.workday-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  margin-top: 16px;
+  gap: 10px;
+}
+.workday-grid a {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  padding: 14px;
+  border-radius: 12px;
+  gap: 5px;
+  background: var(--soft);
+}
+.workday-grid a:is(:hover, :focus-visible) { background: var(--tint); }
+.workday-grid strong { color: var(--accent); }
+.workday-grid progress { width: 100%; accent-color: var(--brand); height: 9px; }
+@media (max-width: 540px) {
+  .workday-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .workday-grid a { font-size: .9rem; padding: 10px; }
+}

@@ -1,3 +1,4 @@
+import workplace from "./workplace.route.js"
 import workflow from "./workflow.route.js"
 import { Router } from "express"
 import {
@@ -20,7 +21,7 @@ import { settingsService, reportService } from "../services/report.service.js"
 import { check } from "../utils/check.js"
 const router = Router()
 router.use(verifyJwt)
-router.use(workflow, employees, attendance, salary, tasks)
+router.use(workplace, workflow, employees, attendance, salary, tasks)
 router.get("/dashboard", getDashboardController)
 router.get("/reports", requirePermission("reports"), controller(reportService))
 router.patch(

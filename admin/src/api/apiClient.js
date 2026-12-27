@@ -29,7 +29,8 @@ export const refresh = () => {
   return refreshing
 }
 export const apiRequest = async (url, method = "GET", data) => {
-  if (activeRequests++ === 0) NProgress.start()
+  const trackProgress = url !== "/dashboard"
+  if (trackProgress && activeRequests++ === 0) NProgress.start()
   const send = () =>
     client({
       url,
@@ -67,7 +68,7 @@ export const apiRequest = async (url, method = "GET", data) => {
     err.status = error.response?.status ?? error.status
     throw err
   } finally {
-    if (--activeRequests <= 0) {
+    if (trackProgress && --activeRequests <= 0) {
       activeRequests = 0
       NProgress.done()
     }

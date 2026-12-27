@@ -65,7 +65,7 @@ try {
   assert.ok(rootJson.timestamp)
   const healthRes = await fetch(base.replace("/api", "/health"))
   assert.equal(healthRes.status, 200)
-  assert.equal((await healthRes.json()).version, "1.1.0")
+  assert.equal((await healthRes.json()).version, "1.2.0")
   assert.equal((await fetch(base + "/auth/refresh-token", { method: "POST" })).status, 403)
   assert.equal(
     (
@@ -334,6 +334,41 @@ try {
     assert.equal(other[key].length, 0)
   assert.equal(other.employees, undefined)
   {
+    const assignment = "/assignments/" + employee
+    await call(token, assignment, "PATCH", {}, 403)
+    await call(admin, assignment, "PATCH", { manager: b.user._id, shiftStart: "08:00", shiftEnd: "17:00" })
+    await call(admin, "/assignments/" + b.user._id, "PATCH", { manager: employee }, 400)
+    await call(admin, "/company", "PATCH", { company: "Example", contactEmail: "office@example.test" })
+    const mine = await call(token, "/dashboard")
+    assert.equal(mine.manager.name, b.user.name)
+    assert.equal(mine.user.shiftStart, "08:00")
+    assert.equal(mine.settings.company, "Example")
+    assert.ok(mine.team.length && mine.team.every(person => !("basicSalary" in person || "phone" in person)))
+    assert.equal(Buffer.from(await call(token, "/id-card"), "base64").subarray(0,4).toString(), "%PDF")
+    const body = { kind: "Work from home", reason: "Travel", date: day }
+    const request = await call(token, "/requests", "POST", body, 201)
+    await call(token, "/requests", "POST", body, 409)
+    const overview = await call(admin, "/dashboard")
+    assert.ok(overview.team.some(e => e._id === employee))
+    assert.ok(overview.notifications.some(n => n.link === "/requests"))
+    const path = "/requests/" + request._id
+    await call(b.accessToken, path, "PATCH", { status: "Cancelled" }, 409)
+    await call(token, path, "PATCH", { status: "Approved" }, 403)
+    await call(admin, path, "PATCH", { status: "Approved", response: "Agreed" })
+    await call(admin, path, "PATCH", { status: "Rejected", response: "Late" }, 409)
+    const gear = { name: "Laptop", tag: "QA-100", employee }
+    const asset = await call(admin, "/assets", "POST", gear, 201)
+    await call(admin, "/assets", "POST", gear, 409)
+    const outsider = await call(b.accessToken, "/dashboard")
+    assert.equal(outsider.requests.length + outsider.assets.length, 0)
+    const updated = await call(token, "/dashboard")
+    assert.equal(updated.requests[0].response, "Agreed")
+    assert.equal(updated.assets[0].tag, gear.tag)
+    await call(admin, "/assets/" + asset._id, "PATCH", {})
+    await call(admin, assignment, "PATCH", {})
+    console.log("PASS manager cycles, team privacy, ID PDF, shifts, requests, asset isolation")
+  }
+  {
     const other = b.accessToken
     const doc = new FormData()
     const pixels = await (
@@ -529,6 +564,8 @@ try {
   const dualEmp2 = await call("", "/auth/employee/login", "POST", { email: a.user.email, password })
   const newAdminDash = await call(newAdmin.accessToken, "/dashboard")
   assert.equal(newAdminDash.admins, undefined)
+  assert.equal(newAdminDash.requests, undefined)
+  assert.equal(newAdminDash.assets, undefined)
   assert.equal(newAdminDash.salary.length, 0)
   assert.equal(newAdminDash.tasks.length, 0)
   assert.equal(newAdminDash.employees[0].basicSalary, undefined)

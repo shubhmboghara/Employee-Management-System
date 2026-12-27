@@ -103,3 +103,18 @@ All paths below use the existing /api prefix, bearer session and mutation header
 | POST /reviews | Employee portal | reason and either date, startTime, endTime (HH:mm IST) or leave (approved future leave ID). |
 | PATCH /reviews/:id | attendance or leaves admin according to request | status Approved or Rejected, feedback required for rejection. No self-review. |
 | PATCH /drafts/:id | salary admin | decision Approve or Discard. Approval creates the finalized salary with the draft ID and issues a notification. A salary revision can invalidate a draft. |
+
+### Workplace endpoints · API 1.2.0
+
+All routes use the existing authenticated /api prefix. Changes require the X-EMS header.
+
+| Method and path | Access | Input or result |
+|---|---|---|
+| GET /dashboard | Both | Employee team, manager and own requests/assets. Admin request and asset lists require employees permission. |
+| PATCH /company | settings | company, contactEmail |
+| PATCH /assignments/:id | employees | Replace manager, shiftStart and shiftEnd. Empty values clear overrides. |
+| GET /id-card | Employee portal | Base64 PDF for current employee |
+| POST /requests | Employee portal | kind, date (YYYY-MM-DD), reason |
+| PATCH /requests/:id | Owner or employees permission | Owner may submit Cancelled. Reviewer sends Approved or Rejected with response. |
+| POST /assets | employees | employee, name, tag |
+| PATCH /assets/:id | employees | Mark returned once, empty JSON body |

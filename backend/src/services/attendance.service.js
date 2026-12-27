@@ -1,3 +1,4 @@
+import { schedule } from "./workplace.service.js"
 import { audit } from "./audit.service.js"
 import { Attendance, Holiday, Leave, LeaveBalance, Notification, User } from "../models/index.js"
 import { transaction } from "../config/db.js"
@@ -34,7 +35,7 @@ export const checkInService = (body, user) =>
     onDuty(user)
     const checkIn = new Date(),
       date = today(checkIn),
-      settings = await office()
+      settings = await schedule(user.id)
     check(
       !settings.weeklyOff.split(",").includes(String(new Date(date).getUTCDay())) &&
         !(await Holiday.exists({ date })),
@@ -64,6 +65,8 @@ export const checkInService = (body, user) =>
       employee: user.id,
       date,
       checkIn,
+      scheduledStart: settings.startTime,
+      scheduledEnd: settings.endTime,
       status: clock(checkIn) > settings.startTime ? "Late" : "Present",
     })
   })
@@ -76,7 +79,7 @@ export const checkOutService = async (body, user) => {
   }).sort({ checkIn: -1 })
   check(entry, "No open check-in", 409)
   const checkOut = new Date(),
-    settings = await office()
+    settings = await schedule(user.id, entry)
   check(checkOut > entry.checkIn, "Invalid time")
   const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
   const worked = hours(entry.checkIn, checkOut)

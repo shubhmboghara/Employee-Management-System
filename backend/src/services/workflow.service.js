@@ -1,3 +1,4 @@
+import { schedule } from "./workplace.service.js"
 import sharp from "sharp"
 import { FileRecord, Review, Contact, Event } from "../models/workflow.model.js"
 import { SalaryDraft } from "../models/salary.model.js"
@@ -7,7 +8,6 @@ import { hasPermission, isAdminPortal } from "../middleware/auth.middleware.js"
 import { today, validDate } from "../utils/date.js"
 import { check, found, pick } from "../utils/check.js"
 import { audit } from "./audit.service.js"
-import { office } from "./employee.service.js"
 
 export async function workflowData(user) {
   const admin = isAdminPortal(user)
@@ -172,7 +172,7 @@ export const reviewService = ({ status, feedback }, user, id) =>
         "Attendance changed. Reject and request a fresh submission.",
         409,
       )
-      const settings = await office()
+      const settings = await schedule(employee, entry)
       const half =
         (minutes(endTime) - minutes(startTime)) * 2 <
         minutes(settings.endTime) - minutes(settings.startTime)

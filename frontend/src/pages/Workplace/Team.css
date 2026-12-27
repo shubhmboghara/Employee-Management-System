@@ -1,0 +1,11 @@
+.identity { display: grid; gap: 12px; overflow-wrap: anywhere; }
+.identity > div:first-child {
+  color: var(--brand);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  flex-wrap: wrap;
+}
+.identity > div:first-child span { font-size: .7rem; letter-spacing: .12em; }
+.identity-owner img, .identity-owner .avatar { width: 52px; height: 52px; border-radius: 14px; }
+.identity-owner p { font-size: .9rem; letter-spacing: normal; }
+.identity-owner { font-size: 1.2rem; font-weight: 650; }

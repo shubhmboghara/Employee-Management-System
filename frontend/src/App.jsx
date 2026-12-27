@@ -6,6 +6,8 @@ import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-
 import { motion } from "framer-motion"
 import {
   FiGrid,
+  FiInbox,
+  FiLayers,
   FiClock,
   FiCalendar,
   FiCreditCard,
@@ -30,6 +32,8 @@ const importDashboard = () => import("./pages/Dashboard/Dashboard")
 const Dashboard = lazy(importDashboard)
 const Settings = lazy(() => import("./pages/Settings/Settings"))
 const Salary = lazy(() => import("./pages/Salary/Salary"))
+const Team = lazy(() => import("./pages/Workplace/Team"))
+const Requests = lazy(() => import("./pages/Workplace/Requests"))
 const Tasks = lazy(() => import("./pages/Tasks/Tasks"))
 const Profile = lazy(() => import("./pages/Profile/Profile"))
 const Notices = lazy(() => import("./pages/Notices/Notices"))
@@ -81,7 +85,7 @@ export default function App() {
     if (state !== "ready") return
     const timer = setInterval(() => {
       if (!document.hidden) load().catch(() => notify("Refresh failed"))
-    }, 60000)
+    }, ["/requests", "/team", "/tasks", "/"].includes(pathname) ? 20000 : 60000)
     let refreshTimer
     const onVisible = () => {
       clearTimeout(refreshTimer)
@@ -100,7 +104,7 @@ export default function App() {
       document.removeEventListener("visibilitychange", onVisible)
       window.removeEventListener("resize", onResize)
     }
-  }, [state])
+  }, [state, pathname])
   useEffect(() => {
     if (!toast.text) return
     const t = setTimeout(
@@ -128,6 +132,8 @@ export default function App() {
     ["/attendance", "My Attendance", FiClock, Attendance],
     ["/leaves", "My Leaves", FiCalendar, Leaves],
     ["/salary", "My Salary", FiCreditCard, Salary],
+    ["/team", "My Team", FiLayers, Team],
+    ["/requests", "My Requests", FiInbox, Requests],
     ["/tasks", "My Tasks", FiCheckSquare, Tasks],
     ["/announcements", "Announcements", FiRadio, Notices],
     ["/holidays", "Holidays", FiSun, Notices],

@@ -58,12 +58,12 @@ app.get("/", (req, res) =>
     success: true,
     name: "EMS API",
     status: "ok",
-    version: "1.1.0",
+    version: "1.2.0",
     timestamp: new Date().toISOString(),
   }),
 )
 app.get(["/health", "/api/health"], (req, res) =>
-  res.json({ status: "ok", version: "1.1.0", timestamp: new Date().toISOString() }),
+  res.json({ status: "ok", version: "1.2.0", timestamp: new Date().toISOString() }),
 )
 app.use("/api/auth", authRoutes)
 app.use("/api", routes)

@@ -1,3 +1,4 @@
+import Operations from "./Operations"
 import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 import {
@@ -722,6 +723,7 @@ export default function Dashboard(props) {
               />
             )}
           </div>
+          <Operations {...props} />
           {(canAtt || canEmp || can(user, "directory")) && (
             <div className="charts">
               {canAtt && <Trends weekly={weekly} onSelect={openDay} />}

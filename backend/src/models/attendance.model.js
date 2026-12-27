@@ -6,6 +6,8 @@ export const Attendance = model(
     date,
     status: choice(...statuses),
     checkIn: Date,
+    scheduledStart: String,
+    scheduledEnd: String,
     checkOut: Date,
     reason: { type: String, trim: true, maxLength: 500 },
     leave: { ...ref("Leave"), required: false },
