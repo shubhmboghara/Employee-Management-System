@@ -1,58 +1,115 @@
 import { Link } from "react-router-dom"
-import { formatDate } from "../../components/Table/Table"
+import { FiArrowUpRight, FiCheckSquare, FiClock, FiInbox, FiPieChart, FiSun } from "react-icons/fi"
+import { badge, formatDate, formatMonth } from "../../components/Table/Table"
+import { Punch } from "../Attendance/Attendance"
 
-export default function Workday({ tasks, requests = [], user, settings, today, month, attendance }) {
+const statuses = [
+  ["Present", "#6656df"], ["Late", "#e68b31"], ["Half Day", "#438bc9"],
+  ["Absent", "#d95371"], ["On Leave", "#1b9f87"],
+]
+
+function worked(rows) {
+  const ms = rows.reduce((sum, r) => r.checkIn && r.checkOut
+    ? sum + Date.parse(r.checkOut) - Date.parse(r.checkIn) : sum, 0)
+  return (ms / 3600000).toFixed(1)
+}
+
+function AttendanceSummary({ month, today, onSelect, attendance }) {
+  const previous = new Date(Date.parse(today.slice(0, 7) + "-01") - 86400000).toISOString().slice(0, 7)
+  const data = statuses.map(([name, color]) => ({
+    name, color, count: month.filter(r => r.status === name).length,
+  }))
+  const total = data.reduce((sum, r) => sum + r.count, 0)
+  const days = data.slice(0, 3).reduce((sum, r) => sum + r.count, 0)
+  let offset = 0
+  const segments = data.filter(r => r.count).map(r => {
+    const start = offset
+    offset += r.count / total * 100
+    return r.color + " " + start + "% " + offset + "%"
+  })
+  return (
+    <section className="panel desk-attendance">
+      <h2><Link to="/attendance"><FiPieChart />Attendance<FiArrowUpRight /></Link></h2>
+      <p>{formatMonth(today.slice(0, 7))} · Select a status to view dates</p>
+      <div className="desk-chart">
+        <div className="desk-donut" style={{ background: total ? "conic-gradient(" + segments.join(",") + ")" : "var(--line)" }}>
+          <div><strong>{days}</strong><p>{days === 1 ? "Day worked" : "Days worked"}</p></div>
+        </div>
+        <div>
+          {data.map(r => (
+            <button key={r.name} onClick={() => onSelect(r)}>
+              <span style={{ background: r.color }} />{r.name}
+              <strong>{r.count}</strong>
+              <small>{total ? Math.round(r.count / total * 100) + "%" : "—"}</small>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="desk-hours">
+        <div><p>Hours this month</p><strong>{worked(month)} h</strong></div>
+        <div><p>Last month</p><strong>{worked(attendance.filter(r => r.date.startsWith(previous)))} h</strong></div>
+      </div>
+      <p>Completed shifts only</p>
+    </section>
+  )
+}
+
+export default function Workday(props) {
+  const { tasks, requests = [], user, settings, today, balances } = props
   const start = user.shiftStart || settings.startTime
   const end = user.shiftEnd || settings.endTime
   const active = tasks.filter(t => t.status !== "Completed").sort((a, b) => a.deadline.localeCompare(b.deadline))
   const latest = tasks.flatMap(t => (t.updates || []).filter(u => u.portal === "Admin" && u.note)
     .map(u => ({ ...u, title: t.title }))).sort((a, b) => b.at.localeCompare(a.at))[0]
-  const shifts = month.filter(r => ["Present", "Late", "Half Day"].includes(r.status))
-  const previous = new Date(Date.parse(today.slice(0, 7) + "-01") - 86400000).toISOString().slice(0, 7)
-  const worked = rows => rows.filter(r => r.checkIn && r.checkOut)
-    .reduce((sum, r) => sum + (Date.parse(r.checkOut) - Date.parse(r.checkIn)) / 3600000, 0)
-  const previousRows = attendance.filter(r => r.date.startsWith(previous))
   const completed = tasks.length - active.length
+  const overdue = active.filter(t => t.deadline < today).length
   return (
-    <section className="panel workday">
-      <div className="row flex-wrap">
-        <h2>My workday</h2>
-        <Link to="/team">{start} – {end} IST · My team</Link>
-      </div>
-      <div className="workday-grid">
-        <Link to="/tasks">
-          <p>{active.filter(t => t.deadline < today).length} overdue · {active.length} open</p>
-          <strong>{active[0]?.title || "No open tasks"}</strong>
-          {active[0] && <p>Due {formatDate(active[0].deadline)}</p>}
+    <div className="desk-grid">
+      <section className="panel desk-shift">
+        <h2><Link to="/attendance"><FiClock />Today’s shift<FiArrowUpRight /></Link></h2>
+        <Punch {...props} />
+        <Link className="desk-role" to="/team">
+          {start} – {end} IST · {user.designation?.name} · {user.department?.name} · {user.employeeId}
         </Link>
-        <Link to="/attendance">
-          <p>Attendance this month</p>
-          <strong>{shifts.length} days worked</strong>
-          <p>{shifts.filter(r => r.status === "Late").length} marked late</p>
-        </Link>
-        <Link to="/tasks">
-          <p>All assigned tasks</p>
-          <strong>{completed} of {tasks.length} completed</strong>
-          <progress aria-label="Completed tasks" value={completed} max={tasks.length || 1} />
-        </Link>
-        <Link to="/requests">
-          <p>My requests</p>
-          <strong>{requests.filter(r => r.status === "Pending").length} pending</strong>
-          <p>{requests[0] ? requests[0].kind + " · " + requests[0].status : "Create a request"}</p>
-        </Link>
-      </div>
-      <details className="mt-4">
-        <summary className="cursor-pointer">Working hours · completed shifts</summary>
-        <div className="row flex-wrap py-2">
-          <p>This month to date</p><strong>{worked(month).toFixed(1)} hours</strong>
+      </section>
+      <section className="panel desk-leave">
+        <h2><Link to="/leaves"><FiSun />Available leave<FiArrowUpRight /></Link></h2>
+        <div className="desk-balances">
+          {["Casual", "Sick", "Paid"].map(label => (
+            <div key={label}><strong>{balances[0]?.[label.toLowerCase()] ?? "—"}</strong>
+              <p>{label} days</p>
+            </div>
+          ))}
         </div>
-        <div className="row flex-wrap">
-          <p>Previous full month</p><strong>{worked(previousRows).toFixed(1)} hours</strong>
-        </div>
-      </details>
-      {latest && <Link className="block mt-4 line-clamp-2" to="/tasks">
-        <strong>Latest feedback · {latest.title}</strong> — {latest.note}
-      </Link>}
-    </section>
+      </section>
+      <AttendanceSummary {...props} />
+      <div className="desk-stack">
+        <section className="panel desk-tasks">
+          <h2><Link to="/tasks"><FiCheckSquare />My tasks<FiArrowUpRight /></Link></h2>
+          <div className="row flex-wrap">
+            <p>{completed} of {tasks.length} completed</p>
+            <p>{active.length} open · {overdue} overdue</p>
+          </div>
+          <progress value={completed} max={tasks.length || 1} aria-label="Completed tasks" />
+          {active.slice(0, 3).map(task => (
+            <Link key={task._id} className="desk-line" to="/tasks">
+              <div><strong>{task.title}</strong><p>Due {formatDate(task.deadline)} · {task.priority} priority</p></div>
+              {badge(task.deadline < today ? "Overdue" : task.status)}
+            </Link>
+          ))}
+          {!active.length && <p>{tasks.length ? "All assigned tasks completed." : "No tasks assigned yet."}</p>}
+          {latest && <Link className="block mt-3 line-clamp-2" to="/tasks">
+            <strong>Feedback · {latest.title}</strong> — {latest.note}
+          </Link>}
+        </section>
+        <section className="panel">
+          <h2><Link to="/requests"><FiInbox />My requests<FiArrowUpRight /></Link></h2>
+          <div className="desk-line">
+            <strong>{requests.filter(r => r.status === "Pending").length} pending</strong>
+            {requests[0] ? <p>{requests[0].kind} · {requests[0].status}</p> : <Link to="/requests">View requests</Link>}
+          </div>
+        </section>
+      </div>
+    </div>
   )
 }

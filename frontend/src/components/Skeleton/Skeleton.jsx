@@ -60,10 +60,13 @@ function Dashboard({ admin }) {
           </div>
         </>
       ) : (
-        <div className="tools">
-          <Block size="h-10 w-32" />
-          <Block size="w-24" />
-          <Block size="w-24" />
+        <div className="pairs">
+          {[1, 2].map(i => (
+            <div className="panel space-y-4" key={i}>
+              <Block size="w-36 h-6" />
+              <Block size="w-full h-16" />
+            </div>
+          ))}
         </div>
       )}
       <div className="pairs">
