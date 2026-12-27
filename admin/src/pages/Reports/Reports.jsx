@@ -1,3 +1,4 @@
+import "./print.css"
 import { useState, useEffect } from "react"
 import { reportRows, exportCsv } from "../../utils/reports"
 import { getReports } from "../../api/reportApi"
@@ -120,6 +121,20 @@ export default function Reports(props) {
         </div>
       </div>
       <section className="panel report-panel overflow-auto">
+        <div className="print-summary">
+          <div className="print-brand"><strong>EMS</strong>Internal report</div>
+          <div className="print-title">
+            <strong>{label(type)} report</strong>
+            <span>{rows.length.toLocaleString("en-IN")} {rows.length === 1 ? "record" : "records"}</span>
+          </div>
+          <div>{[
+            formatDate(from) + " – " + formatDate(to),
+            data.departments.find(d => d._id === dept)?.name,
+            visibleEmployees.find(e => e._id === id)?.name,
+            query.trim() && "Search “" + query.trim() + "”",
+            type === "salary" && "Amounts in INR",
+          ].filter(Boolean).join("  ·  ")}</div>
+        </div>
         <h2>
           {label(type)} · {formatDate(from)} – {formatDate(to)}
         </h2>
@@ -129,7 +144,7 @@ export default function Reports(props) {
             <thead>
               <tr>
                 {Object.keys(rows[0]).map((k) => (
-                  <th key={k}>{label(k)}</th>
+                  <th key={k} data-column={k}>{k === "employeeId" ? "Employee ID" : label(k)}</th>
                 ))}
               </tr>
             </thead>
@@ -140,13 +155,16 @@ export default function Reports(props) {
                     <td
                       key={j}
                       data-label={label(k)}
+                      data-column={k}
                       className={k === "title" ? "min-w-48 whitespace-normal" : "whitespace-nowrap"}
                     >
                       {["date", "joiningDate", "start", "end", "deadline"].includes(k)
                         ? formatDate(v)
                         : k === "month"
                           ? formatMonth(v)
-                          : v}
+                          : ["net", "gross", "deductions"].includes(k)
+                            ? v.toLocaleString("en-IN")
+                            : v}
                     </td>
                   ))}
                 </tr>
