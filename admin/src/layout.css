@@ -953,6 +953,7 @@
     display: grid;
     align-content: center;
   }
+  .badge.Verified,
   .badge.Active,
   .badge.Present,
   .badge.Paid,
@@ -977,11 +978,14 @@
     color: #a12b42;
     border-color: transparent;
   }
+  .badge.Cancelled,
+  .badge.Inactive,
   .badge.Not {
     background: var(--soft);
     color: var(--muted);
     border-color: var(--line);
   }
+  .badge.On,
   .badge.In {
     background: var(--tint);
     color: var(--brand);
@@ -1672,5 +1676,25 @@ dl dd {
   }
   aside a {
     min-height: 44px;
+  }
+}
+
+.record-empty {
+  padding: 1rem;
+  text-align: center;
+  background: var(--soft);
+  color: var(--muted);
+  border-radius: 10px;
+}
+.workflow summary:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+@media screen and (max-width: 760px) {
+  .record-table tbody tr td[data-label="Timeline"] {
+    display: grid;
+    text-align: left;
+    gap: 4px;
   }
 }

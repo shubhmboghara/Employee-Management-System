@@ -355,6 +355,8 @@ function Requests({ admin, user, reviews: all, kind, edit, leaves, today }) {
         ))}
       <Table
         rows={rows}
+        emptyText={attendance ? "No attendance corrections requested" : "No leave cancellations requested"}
+        sortValues={{ leave: (r) => leaves.find((item) => item._id === r.leave)?.type || "" }}
         columns={{
           ...(admin ? { employee: null } : {}),
           date: (r) => formatDate(r.date),
@@ -461,10 +463,12 @@ function LeaveSummary({
         />
       </label>
       <p>
-        {used.length} approved leave days · {formatMonth(month)}
+        {used.length} approved leave {used.length === 1 ? "day" : "days"} · {formatMonth(month)}
       </p>
       <Table
         rows={leaves}
+        emptyText="No leave requests yet"
+        sortValues={{ period: (l) => l.start, timeline: (l) => l.createdAt }}
         columns={{
           ...(admin ? { employee: null } : {}),
           type: null,

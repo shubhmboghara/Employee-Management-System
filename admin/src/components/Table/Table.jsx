@@ -110,6 +110,7 @@ export default function Table({
   emptyText = "No records yet",
   stickyActions = false,
   searchKeys,
+  sortValues = {},
 }) {
   const [query, search] = useState(""),
     [page, go] = useState(0),
@@ -122,6 +123,7 @@ export default function Table({
     const list = q ? rows.filter((row) => searchable(row, activeSearchKeys).includes(q)) : [...rows]
     if (sort) {
       const value = (row) => {
+        if (sortValues[sort]) return sortValues[sort](row)
         if (row[sort]?.name !== undefined) return row[sort].name
         if (row[sort] !== undefined) return row[sort]
         return typeof columns[sort] === "function" ? String(columns[sort](row) ?? "") : ""
@@ -133,6 +135,12 @@ export default function Table({
     }
     return list
   }, [rows, query, sort, direction, keys.join("|"), activeSearchKeys.join("|")])
+  if (!rows.length && !query)
+    return (
+      <section className="panel">
+        <p role="status" className="record-empty">{emptyText}</p>
+      </section>
+    )
   const current = Math.min(page, Math.max(0, Math.ceil(filtered.length / limit) - 1))
   const startIdx = filtered.length ? current * limit + 1 : 0
   const endIdx = Math.min(filtered.length, (current + 1) * limit)
@@ -188,7 +196,7 @@ export default function Table({
           )}
         </div>
       )}
-      <div className="overflow-auto">
+      <div className="overflow-auto" hidden={!filtered.length}>
         <table className={stickyActions && actions ? "record-table table-sticky" : "record-table"}>
           <thead>
             <tr>
@@ -229,7 +237,7 @@ export default function Table({
         </table>
       </div>
       {!filtered.length && (
-        <p className="text-center py-8">{query.trim() ? "No matching records" : emptyText}</p>
+        <p role="status" className="record-empty">{query.trim() ? "No matching records" : emptyText}</p>
       )}
       {filtered.length > limit && (
         <div className="row mt-4 record-pages">
