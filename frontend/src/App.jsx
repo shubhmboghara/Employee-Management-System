@@ -199,9 +199,9 @@ export default function App() {
                   path={path}
                   element={
                     <>
-                      {path !== "/profile" && <Workflow key={path} {...props} section={path.slice(1)} />}
+                      {!["/profile", "/attendance"].includes(path) && <Workflow key={path} {...props} section={path.slice(1)} />}
                       <Page {...props} section={path.slice(1)} />
-                      {path === "/profile" && <Workflow {...props} section="profile" />}
+                      {["/profile", "/attendance"].includes(path) && <Workflow {...props} section={path.slice(1)} />}
                     </>
                   }
                 />

@@ -1,10 +1,15 @@
 import { useState } from "react"
-import { attendance, punch } from "../../api/attendanceApi"
+import { punch } from "../../api/attendanceApi"
 import { attendanceRows, time, hours, officeClosure } from "../../utils/attendance"
-import Table, { badge, formatDate } from "../../components/Table/Table"
-const statusCodes = {
-  Present: "P", Late: "L", Absent: "A", "Half Day": "HD", "On Leave": "LV",
-  Holiday: "H", "Weekly Off": "Off", "Not Checked In": "NC",
+import Table, { badge, formatDate, formatMonth } from "../../components/Table/Table"
+import { FiCalendar, FiList, FiChevronLeft, FiChevronRight, FiClock } from "react-icons/fi"
+import "./Attendance.css"
+
+function duration(row) {
+  if (!row?.checkIn) return "—"
+  if (hours(row) === "Missing checkout") return "Missing checkout"
+  const minutes = Math.max(0, Math.floor((Date.parse(row.checkOut) || Date.now()) / 60000 - Date.parse(row.checkIn) / 60000))
+  return Math.floor(minutes / 60) + "h " + (minutes % 60) + "m"
 }
 
 export function Punch(props) {
@@ -19,6 +24,32 @@ export function Punch(props) {
       : officeClosure(today, props.settings, props.holidays)
   const [busy, setBusy] = useState(false)
   const action = entry ? "check-out" : "check-in"
+  const missing = hours(entry) === "Missing checkout"
+  const canPunch = entry ? openShift : !closure
+  const status = missing ? "Missing checkout" : entry?.status || closure || "Not checked in"
+  const control = canPunch && (
+    <button className="primary" disabled={busy} aria-busy={busy} onClick={() => {
+      setBusy(true)
+      run(() => punch(action), "Attendance recorded")
+        .catch(() => {})
+        .finally(() => setBusy(false))
+    }}>
+      {entry ? "Check out" : "Check in"}
+    </button>
+  )
+  if (props.detailed) return (
+    <section className="panel punch-summary">
+      <div className="shift-title">
+        <FiClock aria-hidden="true" />
+        <div>
+          <h2>{openShift && entry.date !== today ? "Open shift" : "Today"} · {formatDate(entry?.date || today)}</h2>
+          <p>{status}{entry?.checkOut ? " · Checked out" : ""}</p>
+        </div>
+      </div>
+      <ShiftTimes entry={entry} />
+      {control}
+    </section>
+  )
   return (
     <div className="row">
       <div>
@@ -27,7 +58,7 @@ export function Punch(props) {
             ? "Open shift from " + formatDate(openShift.date)
             : "Today · " + (entry?.status || closure || "Not checked in")}
         </p>
-        <h2>{hours(entry)} hours</h2>
+        <h2>{entry?.checkIn ? duration(entry) : "0h 0m"}</h2>
         {entry?.checkIn && (
           <p>
             In: {time(entry.checkIn)}
@@ -35,173 +66,117 @@ export function Punch(props) {
           </p>
         )}
       </div>
-      <button
-        className="primary"
-        disabled={busy || (entry ? !entry.checkIn || !!entry.checkOut : !!closure)}
-        onClick={() => {
-          setBusy(true)
-          run(() => punch(action), "Attendance recorded")
-            .catch(() => {})
-            .finally(() => setBusy(false))
-        }}
-      >
-        {entry?.checkOut
-          ? "Checked out"
-          : entry?.checkIn
-            ? "Check out"
-            : entry?.status || closure || "Check in"}
-      </button>
+      {control}
     </div>
   )
 }
-export default function Attendance(props) {
-  const { admin, today, departments, employees, edit } = props
-  const [month, set] = useState(today.slice(0, 7)),
-    [date, choose] = useState(""),
-    [dept, filter] = useState("")
-  const start = month + "-01",
-    days = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate()
-  const rows = attendanceRows(props, start, month + "-" + days).filter(
-    (r) => !dept || r.employee.department === dept || r.employee.department?._id === dept,
+
+function ShiftTimes({ entry }) {
+  return (
+    <dl className="shift-times">
+      <div><dt>In · IST</dt><dd>{time(entry?.checkIn)}</dd></div>
+      <div><dt>Out · IST</dt><dd>{time(entry?.checkOut)}</dd></div>
+      <div><dt>Worked</dt><dd>{duration(entry)}</dd></div>
+    </dl>
   )
-  function correct(row) {
-    const validStatuses = ["Present", "Late", "Half Day", "Absent", "Holiday", "Weekly Off"]
-    edit({
-      title: "Correct attendance",
-      note: row ? row.employee?.name + " · " + formatDate(row.date) : undefined,
-      fields: [
-        ...(row ? [] : [["employee", employees], "date:date"]),
-        ["status", validStatuses],
-        "startTime:time:Check in:optional",
-        "endTime:time:Check out:optional",
-        "reason:textarea",
-      ],
-      validate: (data) => {
-        if (!["Present", "Late", "Half Day"].includes(data.status)) return ""
-        if (!data.startTime || !data.endTime) return "Check-in and check-out times are required"
-        return data.startTime < data.endTime ? "" : "Check-out time must follow check-in time"
-      },
-      initial: row
-        ? {
-            ...row,
-            status: validStatuses.includes(row.status) ? row.status : "",
-            startTime: row.checkIn ? time(row.checkIn) : "",
-            endTime: row.checkOut ? time(row.checkOut) : "",
-          }
-        : {},
-      submit: (data) =>
-        attendance.create(
-          row ? { ...data, employee: row.employee?._id, date: row.date } : data,
-        ),
-    })
+}
+
+const colors = {
+  Present: "#16876a", Late: "#ce770b", Absent: "#db425e", "Half Day": "#3576c5",
+  "On Leave": "#7660d7", Holiday: "#0b91a5", "Weekly Off": "#929aab", "Not Checked In": "#52566a",
+}
+
+function Marker({ status }) {
+  return <span aria-hidden="true" className="day-mark" style={{ backgroundColor: colors[status] }} />
+}
+
+export default function Attendance(props) {
+  const { today, user, holidays } = props
+  const [picked, select] = useState("")
+  const [list, setList] = useState(false)
+  const date = picked || today
+  const month = date.slice(0, 7)
+  const start = month + "-01"
+  const first = new Date(start)
+  const total = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate()
+  const records = attendanceRows(props, start, month + "-" + total)
+    .filter(r => r.date <= today || ["On Leave", "Holiday", "Weekly Off"].includes(r.status))
+  const byDate = new Map(records.map(r => [r.date, r]))
+  const entry = byDate.get(date)
+  const status = entry?.status || (date < user.joiningDate ? "Before joining" : date > today ? "Upcoming" : "No record")
+  const note = holidays.find(h => h.date === date)?.title || entry?.reason
+  function changeMonth(value) {
+    if (!/^\d{4}-\d{2}$/.test(value)) return
+    select(value === today.slice(0, 7) ? "" : value + "-01")
+  }
+  function step(offset) {
+    const next = new Date(start)
+    next.setUTCMonth(next.getUTCMonth() + offset)
+    changeMonth(next.toISOString().slice(0, 7))
   }
   return (
     <>
-      {!admin && (
-        <section className="panel">
-          <Punch {...props} />
-        </section>
-      )}
-      <div className="tools">
-        <input
-          type="month"
-          aria-label="Month"
-          value={month}
-          onChange={(e) => {
-            if (e.target.value) set(e.target.value)
-            choose("")
-          }}
-        />
-        {admin && (
-          <>
-            <input
-              type="date"
-              aria-label="Date"
-              value={date}
-              onChange={(e) => {
-                choose(e.target.value)
-                if (e.target.value) set(e.target.value.slice(0, 7))
-              }}
-            />
-            <select aria-label="Department" value={dept} onChange={(e) => filter(e.target.value)}>
-              <option value="">All departments</option>
-              {departments.map((d) => (
-                <option key={d._id} value={d._id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-            <button className="primary" onClick={() => correct()}>
-              Correct attendance
-            </button>
-          </>
-        )}
-      </div>
-      {!admin && (
-        <section className="panel grid grid-cols-7 gap-1 text-center">
-          {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((s) => (
-            <p key={s}>{s}</p>
-          ))}
-          {Array.from({ length: days }, (_, i) => {
-            const row = rows.find(
-              (r) =>
-                Number(r.date.slice(-2)) === i + 1 &&
-                (r.date <= today || r.status === "On Leave" || r.status === "Holiday"),
-            )
-            return (
-              <div
-                key={i}
-                style={i === 0 ? { gridColumnStart: new Date(start).getUTCDay() + 1 } : {}}
-                className="py-2"
-                title={row?.status}
-              >
-                {i + 1}
-                <div className="calendar">
-                  {row && (
-                    <span className={"badge " + row.status.split(" ")[0]}>
-                      <span className="hidden min-[800px]:inline">{row.status}</span>
-                      <span className="min-[800px]:hidden">{statusCodes[row.status] || row.status}</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-          <div className="col-span-full flex flex-wrap gap-x-3 gap-y-1 border-t border-neutral-400/20 pt-3 text-xs min-[800px]:hidden">
-            {Object.entries(statusCodes).map(([status, code]) =>
-              rows.some((row) => row.status === status) && (
-                <span key={status}><b>{code}</b> · {status}</span>
-              )
-            )}
+      <Punch {...props} detailed />
+      <section className="panel attendance-month">
+        <div className="month-bar">
+          <div className="month-nav">
+            <button aria-label="Previous month" onClick={() => step(-1)}><FiChevronLeft /></button>
+            <input type="month" aria-label="Month" value={month} onChange={e => changeMonth(e.target.value)} />
+            <button aria-label="Next month" onClick={() => step(1)}><FiChevronRight /></button>
           </div>
-        </section>
-      )}
-      <Table
-        rows={rows.filter(
-          (r) =>
-            date ? r.date === date : r.date <= today || r.status === "On Leave" || r.status === "Holiday",
-        )}
-        columns={{
-          date: (r) => <span className="whitespace-nowrap">{formatDate(r.date)}</span>,
-          ...(admin ? { employee: null } : {}),
-          status: (r) => badge(r.status),
-          checkIn: (r) => time(r.checkIn),
-          checkOut: (r) => time(r.checkOut),
-          hours,
-          reason: null,
-        }}
-        actions={
-          admin
-            ? (r) =>
-                r.date <= today &&
-                !r.leave && (
-                  <button type="button" className="btn-outline" onClick={() => correct(r)}>
-                    Correct
+          <div className="view-switch" role="group" aria-label="Attendance view">
+            <button aria-pressed={!list} onClick={() => setList(false)}><FiCalendar />Calendar</button>
+            <button aria-pressed={list} onClick={() => setList(true)}><FiList />List</button>
+          </div>
+        </div>
+        {list ? (
+          <Table key={month} rows={records} emptyText="No attendance records this month"
+            columns={{
+              date: r => formatDate(r.date), status: r => badge(r.status),
+              checkIn: r => time(r.checkIn), checkOut: r => time(r.checkOut),
+              hours: duration, reason: null,
+            }}
+            sortValues={{ hours: r => Number(hours(r)) || 0 }}
+          />
+        ) : (
+          <div className="month-body">
+            <div className="day-grid" role="group" aria-label={formatMonth(month)}>
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => <span key={d}>{d}</span>)}
+              {Array.from({ length: total }, (_, i) => {
+                const day = month + "-" + String(i + 1).padStart(2, "0")
+                const row = byDate.get(day)
+                return (
+                  <button key={day} style={i === 0 ? { gridColumnStart: first.getUTCDay() + 1 } : undefined}
+                    aria-label={formatDate(day) + (row ? " · " + row.status : "")}
+                    aria-current={day === today ? "date" : undefined}
+                    aria-pressed={day === date} onClick={() => select(day === today ? "" : day)}>
+                    {i + 1}
+                    {row && <Marker status={row.status} />}
                   </button>
                 )
-            : null
-        }
-      />
+              })}
+            </div>
+            <div className="day-info">
+              <div aria-live="polite">
+                <div className="row">
+                  <h2>{formatDate(date)}</h2>
+                  {date !== today && <button onClick={() => select("")}>Today</button>}
+                </div>
+                <p>{status}{note && " · " + note}</p>
+                {entry?.checkIn && <ShiftTimes entry={entry} />}
+              </div>
+              <h3>Month by status</h3>
+              {Object.keys(colors).map(label => {
+                const count = records.filter(r => r.status === label).length
+                return count > 0 && <div key={label} className="month-count">
+                  <Marker status={label} />{label}<strong>{count}</strong>
+                </div>
+              })}
+              {!records.length && <p>No records this month</p>}
+            </div>
+          </div>
+        )}
+      </section>
     </>
   )
 }
