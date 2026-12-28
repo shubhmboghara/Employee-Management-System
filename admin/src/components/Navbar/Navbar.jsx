@@ -23,8 +23,15 @@ const iconFor = (cat) => {
   if (cat === "role") return <FiShield />
   return <FiBell />
 }
-export default function Navbar({ title, toggle, user, notifications, read, readAll, logout }) {
+export default function Navbar({ title, menuOpen, compact, toggle, user, notifications, read, readAll, logout }) {
   const [menu, set] = useState("")
+  const [mobile, setMobile] = useState(window.innerWidth < 1024)
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px)")
+    const resize = () => setMobile(media.matches)
+    media.addEventListener("change", resize)
+    return () => media.removeEventListener("change", resize)
+  }, [])
   const [busyAll, setBusyAll] = useState(false)
   const [brokenAvatar, setBrokenAvatar] = useState(false)
   const headerRef = useRef()
@@ -37,7 +44,10 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
       if (headerRef.current && !headerRef.current.contains(e.target)) set("")
     }
     const onKey = (e) => {
-      if (e.key === "Escape") set("")
+      if (e.key === "Escape") {
+        headerRef.current?.querySelector('[aria-expanded="true"]:not(#navigation-toggle)')?.focus()
+        set("")
+      }
     }
     document.addEventListener("mousedown", onClick)
     document.addEventListener("keydown", onKey)
@@ -47,9 +57,13 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
     }
   }, [menu])
   return (
-    <header className="row" ref={headerRef}>
+    <header className="row" ref={headerRef} onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) set("")
+    }}>
       <div className="flex items-center gap-3">
-        <button type="button" onClick={toggle} aria-label="Menu">
+        <button type="button" id="navigation-toggle" aria-controls="navigation"
+          aria-expanded={mobile ? menuOpen : !compact}
+          onClick={() => { set(""); toggle() }} aria-label="Menu">
           <FiMenu />
         </button>
         <strong className="sm:hidden text-base tracking-tight">EMS</strong>
@@ -64,7 +78,6 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
           onClick={() => set(menu === "alerts" ? "" : "alerts")}
           aria-label="Notifications"
           aria-expanded={menu === "alerts"}
-          aria-haspopup="menu"
         >
           <FiBell />
           {unreadCount > 0 && (
@@ -77,7 +90,6 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
           type="button"
           aria-label="Account menu"
           aria-expanded={menu === "profile"}
-          aria-haspopup="menu"
           onClick={() => set(menu === "profile" ? "" : "profile")}
         >
           {user.image && !brokenAvatar ? (
@@ -93,7 +105,7 @@ export default function Navbar({ title, toggle, user, notifications, read, readA
         </button>
       </div>
       {menu && (
-        <section className="panel dropdown">
+        <section className="panel dropdown" aria-label={menu === "alerts" ? "Notifications" : "Account"}>
           {menu === "alerts" ? (
             <>
               <div className="row">

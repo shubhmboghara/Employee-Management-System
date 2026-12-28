@@ -115,10 +115,11 @@ function Field({ field, value, skipPasswordPattern, minDate, numberMax, idPrefix
             {...props}
             type={password && show ? "text" : type || "text"}
             placeholder={PLACEHOLDERS[key]}
-            autoComplete={autoComplete}
+            autoComplete={key === "otp" ? "one-time-code" : autoComplete}
+            inputMode={["otp", "pin"].includes(key) ? "numeric" : undefined}
             min={type === "number" ? 0 : type === "date" && minDate && key === "start" ? minDate : type === "date" && minDate && key === "end" ? minDate : undefined}
             max={type === "number" ? (numberMax ?? 1000000000) : undefined}
-            maxLength={password ? 72 : 500}
+            maxLength={password ? 72 : ["pin", "otp"].includes(key) ? 6 : 500}
             pattern={
               password && skipPasswordPattern
                 ? undefined
@@ -144,7 +145,7 @@ function Field({ field, value, skipPasswordPattern, minDate, numberMax, idPrefix
             <button
               aria-label="Toggle password"
               aria-pressed={show}
-              className="absolute right-1 top-1"
+              className="password-toggle absolute right-1 top-1"
               type="button"
               onClick={() => set(!show)}
             >
@@ -231,7 +232,7 @@ export default function Form({
       {children}
       {renderFooter && <div className="col-span-full">{renderFooter(snapshot)}</div>}
       {slow && (
-        <p className="col-span-full text-center">
+        <p role="status" className="col-span-full text-center">
           Waking up server, this may take up to a minute…
         </p>
       )}

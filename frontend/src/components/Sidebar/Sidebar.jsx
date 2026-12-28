@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import { NavLink } from "react-router-dom"
 import { FiLogOut, FiX } from "react-icons/fi"
 export const Brand = () => (
@@ -29,10 +30,36 @@ const sections = {
 }
 
 export default function Sidebar({ links, open, close, logout }) {
+  const drawer = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const menu = document.getElementById("navigation-toggle")
+    const frame = requestAnimationFrame(() => drawer.current?.querySelector("button")?.focus())
+    return () => {
+      cancelAnimationFrame(frame)
+      menu?.focus({ preventScroll: true })
+    }
+  }, [open])
+
+  function handleKey(event) {
+    if (!open) return
+    if (event.key === "Escape") close()
+    if (event.key !== "Tab") return
+    const controls = drawer.current.querySelectorAll("button, a")
+    const first = controls[0]
+    const last = controls[controls.length - 1]
+    if (event.shiftKey ? event.target === first : event.target === last) {
+      event.preventDefault()
+      const next = event.shiftKey ? last : first
+      next.focus()
+    }
+  }
   return (
     <>
-      {open && <button aria-label="Dismiss menu" className="overlay lg:hidden" onClick={close} />}
-      <aside className={"no-scrollbar " + (open ? "shown" : "")}>
+      {open && <button tabIndex={-1} aria-label="Dismiss menu" className="overlay lg:hidden" onClick={close} />}
+      <aside ref={drawer} id="navigation" aria-label="Main navigation"
+        role={open ? "dialog" : "navigation"} aria-modal={open || undefined}
+        onKeyDown={handleKey} className={"no-scrollbar " + (open ? "shown" : "")}>
         <div className="row">
           <Brand />
           <button className="lg:hidden" onClick={close} aria-label="Close">
@@ -51,7 +78,7 @@ export default function Sidebar({ links, open, close, logout }) {
             </NavLink>
           </div>
         ))}
-        <button onClick={logout} className="mt-auto">
+        <button onClick={() => { close(); logout() }} className="mt-auto">
           <FiLogOut />
           Logout
         </button>

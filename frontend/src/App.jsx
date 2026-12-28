@@ -166,9 +166,12 @@ export default function App() {
   const props = { ...data, admin: false, edit, run, notify }
   return (
     <div className={compact ? "compact" : ""}>
+      {!open && <a href="#workspace-content" className="skip-content">Skip to content</a>}
       <Sidebar {...{ links, open, logout }} close={() => show(false)} />
-      <div className="workspace">
+      <div className="workspace" inert={open}>
         <Navbar
+          menuOpen={open}
+          compact={compact}
           {...{ title, user, logout }}
           notifications={data.notifications}
           read={(id) =>
@@ -185,6 +188,8 @@ export default function App() {
           toggle={() => (innerWidth >= 1024 ? collapse(!compact) : show(!open))}
         />
         <motion.main
+          id="workspace-content"
+          tabIndex={-1}
           key={pathname}
           initial={{ opacity: 0, y: 7 }}
           animate={{ opacity: 1, y: 0 }}

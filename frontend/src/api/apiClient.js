@@ -2,7 +2,11 @@ import axios from "axios"
 import NProgress from "nprogress"
 import "nprogress/nprogress.css"
 import { API_BASE_URL } from "../config/api"
-NProgress.configure({ showSpinner: false })
+NProgress.configure({
+  showSpinner: false,
+  barSelector: ".bar",
+  template: '<div class="bar" role="progressbar" aria-label="Processing request"><div class="peg"></div></div>',
+})
 const client = axios.create({
   baseURL: API_BASE_URL + "/api",
   withCredentials: true,
