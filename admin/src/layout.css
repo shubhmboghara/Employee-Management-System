@@ -298,9 +298,7 @@
   aside a,
   aside > button {
     justify-content: flex-start;
-    padding: 10px 12px;
-    gap: 13px;
-    color: var(--muted);
+    padding: 6px 5px 6px 12px;
     font-weight: 550;
   }
   aside a.active {
@@ -679,7 +677,7 @@
   aside a,
   aside button {
     color: var(--muted);
-    gap: 13px;
+    gap: 10px;
     font-weight: 500;
   }
   aside a {
@@ -833,7 +831,7 @@
 }
 @layer base {
   .nav-section {
-    margin: 11px 12px 4px;
+    margin: 16px 12px 6px;
     font-size: 0.67rem;
     font-weight: 700;
     letter-spacing: 0.1em;
@@ -842,13 +840,20 @@
   }
   @media (min-width: 1024px) {
     aside .brand { margin-bottom: 12px; }
-    aside a { min-height: 36px; padding-block: 6px; }
   }
-  aside a svg {
-    font-size: 17px;
+  aside a,
+  aside > button {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    font-size: 14px;
+    line-height: 20px;
   }
-  aside a {
-    font-size: 0.9rem;
+  aside a svg,
+  aside > button svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
   }
   header {
     height: 65px;
@@ -1785,21 +1790,28 @@ dl dd {
   .report-filters > label:has(input[type=date]) { grid-column: 1 / -1; }
 }
 
-/* Keep the full navigation visible at common laptop heights. */
-@media screen and (min-width: 1024px) and (max-height: 856px) {
-  aside { gap: 0; padding-block: 9px; }
-  aside .brand { margin-bottom: 5px; }
-  aside .nav-section { margin-block: 6px 1px; line-height: 15px; }
-  aside a, aside > button {
-    min-height: clamp(31px, calc(6.25vh - 13px), 40px);
-    padding-block: 3px;
-    line-height: 1.25;
-  }
+#navigation {
+  height: 100dvh;
+  overflow: hidden;
+  padding-block: 16px max(10px, env(safe-area-inset-bottom));
 }
-@media screen and (min-width: 1024px) and (max-height: 700px) {
-  aside .nav-section { margin-block: 3px 0; }
-  aside a, aside > button { min-height: 29px; }
+#navigation > .row,
+#navigation > button {
+  flex: none;
 }
+.sidebar-menu {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-inline: -4px -12px;
+  padding: 4px 12px 4px 4px;
+  scroll-padding-block: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #626262 transparent;
+}
+.sidebar-menu::-webkit-scrollbar { width: 5px; }
+.sidebar-menu::-webkit-scrollbar-thumb { background: #626262; border-radius: 5px; }
 
 .panel.priorities { padding-block: 16px 12px; }
 .priorities .shift-link, .priority-footer a, .priority-list p {

@@ -78,7 +78,7 @@ export default function Sidebar({ links, open, close, logout }) {
       {open && <button tabIndex={-1} aria-label="Dismiss menu" className="overlay lg:hidden" onClick={close} />}
       <aside ref={drawer} id="navigation" aria-label="Main navigation"
         role={open ? "dialog" : "navigation"} aria-modal={open || undefined}
-        onKeyDown={handleKey} className={"no-scrollbar " + (open ? "shown" : "")}>
+        onKeyDown={handleKey} className={open ? "shown" : ""}>
         <div className="row">
           <Brand />
           <button className="lg:hidden" onClick={close} aria-label="Close">
@@ -86,18 +86,20 @@ export default function Sidebar({ links, open, close, logout }) {
           </button>
         </div>
 
-        {links.map(([path, name, Icon], index) => (
-          <div key={path}>
-            {sections[path] && sections[path] !== sections[links[index - 1]?.[0]] && (
-              <div className="nav-section">{sections[path]}</div>
-            )}
-            <NavLink to={path} onClick={close}>
-              <Icon />
-              {name}
-            </NavLink>
-          </div>
-        ))}
-        <button onClick={() => { close(); logout() }} className="mt-auto">
+        <div className="sidebar-menu">
+          {links.map(([path, name, Icon], index) => (
+            <div key={path}>
+              {sections[path] && sections[path] !== sections[links[index - 1]?.[0]] && (
+                <div className="nav-section">{sections[path]}</div>
+              )}
+              <NavLink to={path} onClick={close}>
+                <Icon />
+                {name}
+              </NavLink>
+            </div>
+          ))}
+        </div>
+        <button onClick={() => { close(); logout() }}>
           <FiLogOut />
           Logout
         </button>
