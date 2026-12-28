@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom"
 import { useState } from "react"
 import { FiCalendar, FiActivity, FiColumns, FiList, FiSearch, FiChevronRight } from "react-icons/fi"
 import "./Tasks.css"
@@ -6,7 +7,8 @@ import Table, { badge, formatDate, formatDateTime } from "../../components/Table
 export const stages = ["Pending", "In Progress", "Completed"]
 export default function Tasks({ admin, employees, tasks: rows, today, edit, title }) {
   const [view, setView] = useState("Deadlines")
-  const [filter, setFilter] = useState("All")
+  const { state } = useLocation()
+  const [filter, setFilter] = useState(state?.priority === "Overdue tasks" ? "Overdue" : "All")
   const [priority, setPriority] = useState("")
   const [query, setQuery] = useState("")
   const nextWeek = new Date(Date.parse(today) + 7 * 86400000).toISOString().slice(0, 10)

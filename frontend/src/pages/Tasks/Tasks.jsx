@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useLocation, useNavigate } from "react-router-dom"
+import { useEffect, useState } from "react"
 import { FiCalendar, FiActivity, FiColumns, FiList, FiSearch, FiChevronRight } from "react-icons/fi"
 import "./Tasks.css"
 import { tasks } from "../../api/taskApi"
@@ -91,6 +92,15 @@ export default function Tasks({ admin, employees, tasks: rows, today, edit, titl
       )}
     </>
   )
+  const { state, pathname } = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (!state?.taskId) return
+    const selected = rows.find(task => task._id === state.taskId)
+    navigate(pathname, { replace: true, state: null })
+    if (selected) details(selected)
+  }, [state?.taskId])
+
   function details(task) {
     edit({
       title: task.title,

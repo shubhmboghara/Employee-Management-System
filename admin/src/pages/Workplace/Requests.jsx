@@ -1,4 +1,5 @@
 import { FiInbox } from "react-icons/fi"
+import { useLocation } from "react-router-dom"
 import { useState } from "react"
 import { requests } from "../../api/workplaceApi"
 import Table, { formatDate, badge, person } from "../../components/Table/Table"
@@ -6,7 +7,8 @@ import Table, { formatDate, badge, person } from "../../components/Table/Table"
 const types = ["Work from home", "Early checkout", "Equipment", "Profile correction"]
 
 export default function Requests({ requests: rows = [], admin, edit, today, user }) {
-  const [filter, select] = useState("All")
+  const { state } = useLocation()
+  const [filter, select] = useState(state?.priority === "Employee requests" ? "Pending" : "All")
   const visible = filter === "All" ? rows : rows.filter(r => r.status === filter)
   function create(kind = types[0]) {
     edit({

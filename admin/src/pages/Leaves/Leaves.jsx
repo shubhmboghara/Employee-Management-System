@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom"
 import { useState } from "react"
 import { leaveEstimate } from "../../utils/leave"
 import { leaves, balances } from "../../api/leaveApi"
@@ -43,7 +44,8 @@ export const applyLeave = (props) => {
 }
 export default function Leaves(props) {
   const { admin, edit, leaves: rows, balances: remaining } = props
-  const [filter, setFilter] = useState("All")
+  const { state } = useLocation()
+  const [filter, setFilter] = useState(state?.priority === "Leave approvals" ? "Pending" : "All")
   const visible = filter === "All" ? rows : rows.filter((row) => row.status === filter)
   function decide(row, status) {
     const balance = remaining.find((item) => item.employee?._id === row.employee?._id)
@@ -72,30 +74,32 @@ export default function Leaves(props) {
   }
   return (
     <>
-      <div className="row">
-        <h2>Requests</h2>
-        {!admin && (
-          <button
-            type="button"
-            className="primary"
-            onClick={() => applyLeave(props)}
-          >
-            + Apply leave
-          </button>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {["All", "Pending", "Approved", "Rejected", "Cancelled"].map((status) => (
-          <button
-            key={status}
-            type="button"
-            aria-pressed={filter === status}
-            className={filter === status ? "primary" : "btn-outline"}
-            onClick={() => setFilter(status)}
-          >
-            {status} · {status === "All" ? rows.length : rows.filter((r) => r.status === status).length}
-          </button>
-        ))}
+      {!admin && (
+        <section className="panel leave-balance">
+          <div className="row flex-wrap">
+            <h2>Available leave</h2>
+            <button className="primary" onClick={() => applyLeave(props)}>+ Apply leave</button>
+          </div>
+          <div className="leave-days">
+            {["Casual", "Sick", "Paid"].map(kind => {
+              const days = remaining[0]?.[kind.toLowerCase()]
+              return <div key={kind}>
+                <p>{kind}</p>
+                <strong>{days ?? "—"}</strong> {days === 1 ? "day" : "days"}
+              </div>
+            })}
+          </div>
+        </section>
+      )}
+      <div className="leave-history">
+        <h2>{admin ? "Leave requests" : "My requests"}</h2>
+        <div className="status-tabs" role="group" aria-label="Leave status">
+          {["All", "Pending", "Approved", "Rejected", "Cancelled"].map(status => (
+            <button key={status} aria-pressed={filter === status} onClick={() => setFilter(status)}>
+              {status}<span>{status === "All" ? rows.length : rows.filter(r => r.status === status).length}</span>
+            </button>
+          ))}
+        </div>
       </div>
       <Table
         key={filter}
@@ -131,6 +135,7 @@ export default function Leaves(props) {
           ) : null
         }
       />
+      {admin && <>
       <h2>Remaining days</h2>
       <Table
         rows={remaining}
@@ -171,6 +176,7 @@ export default function Leaves(props) {
             : null
         }
       />
+      </>}
     </>
   )
 }

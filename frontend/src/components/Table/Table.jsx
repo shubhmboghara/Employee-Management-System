@@ -120,6 +120,7 @@ export default function Table({
       {!hideSearch && (
         <div className="row mb-4 record-search">
           <input
+            type="search"
             className="max-w-xs"
             placeholder="Search records…"
             aria-label="Search"
@@ -208,7 +209,12 @@ export default function Table({
         </table>
       </div>
       {!filtered.length && (
-        <p role="status" className="record-empty">{query.trim() ? "No matching records" : emptyText}</p>
+        <div className="record-empty">
+          <p role="status">{query.trim() ? "No matching records" : emptyText}</p>
+          {query && <button className="btn-outline mt-3" onClick={() => { search(""); go(0) }}>
+            Clear search
+          </button>}
+        </div>
       )}
       {filtered.length > limit && (
         <div className="row mt-4 record-pages">

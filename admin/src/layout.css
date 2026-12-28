@@ -1841,3 +1841,47 @@ dl dd {
   .priority-list { gap: 6px; }
   .priority-list a { padding-block: 7px; }
 }
+
+.leave-tools, .leave-days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 14px;
+}
+.leave-tools details[open] { grid-column: 1 / -1; }
+.leave-tools details[open] + details, .leave-tools details:has(+ details[open]) { grid-column: 1 / -1; }
+.leave-balance .row { margin-bottom: 16px; }
+.leave-days {
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  padding: 15px 0;
+  background: var(--soft);
+  border-radius: 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: .88rem;
+}
+.leave-days > div + div { border-left: 1px solid var(--line); }
+.leave-days strong { font-size: 1.45rem; color: var(--accent); }
+.leave-history, .status-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.leave-history { justify-content: space-between; }
+.status-tabs { padding: 4px; gap: 4px; background: var(--soft); border-radius: 12px; }
+.status-tabs button { font-size: .87rem; padding: 7px 11px; gap: 7px; color: var(--muted); }
+.status-tabs button span { font-variant-numeric: tabular-nums; font-weight: 700; }
+.status-tabs button[aria-pressed=true] {
+  background: var(--card);
+  color: var(--brand);
+  box-shadow: 0 1px 4px #191d311c;
+}
+@media (max-width: 740px) {
+  .leave-tools { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .leave-tools .workflow { padding: 12px; }
+  .leave-days { gap: 0; }
+  .status-tabs { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); }
+  .status-tabs button { grid-column: span 2; }
+  .status-tabs button:nth-last-child(-n+2) { grid-column: span 3; }
+  .status-tabs button { min-height: 40px; font-size: .79rem; padding: 5px 2px; gap: 4px; }
+}

@@ -60,7 +60,7 @@ export default function Workday(props) {
   const end = user.shiftEnd || settings.endTime
   const active = tasks.filter(t => t.status !== "Completed").sort((a, b) => a.deadline.localeCompare(b.deadline))
   const latest = tasks.flatMap(t => (t.updates || []).filter(u => u.portal === "Admin" && u.note)
-    .map(u => ({ ...u, title: t.title }))).sort((a, b) => b.at.localeCompare(a.at))[0]
+    .map(u => ({ ...u, taskId: t._id, title: t.title }))).sort((a, b) => b.at.localeCompare(a.at))[0]
   const completed = tasks.length - active.length
   const overdue = active.filter(t => t.deadline < today).length
   return (
@@ -92,13 +92,13 @@ export default function Workday(props) {
           </div>
           <progress value={completed} max={tasks.length || 1} aria-label="Completed tasks" />
           {active.slice(0, 3).map(task => (
-            <Link key={task._id} className="desk-line" to="/tasks">
+            <Link key={task._id} className="desk-line" to="/tasks" state={{ taskId: task._id }}>
               <div><strong>{task.title}</strong><p>Due {formatDate(task.deadline)} · {task.priority} priority</p></div>
               {badge(task.deadline < today ? "Overdue" : task.status)}
             </Link>
           ))}
           {!active.length && <p>{tasks.length ? "All assigned tasks completed." : "No tasks assigned yet."}</p>}
-          {latest && <Link className="block mt-3 line-clamp-2" to="/tasks">
+          {latest && <Link className="block mt-3 line-clamp-2" to="/tasks" state={{ taskId: latest.taskId }}>
             <strong>Feedback · {latest.title}</strong> — {latest.note}
           </Link>}
         </section>

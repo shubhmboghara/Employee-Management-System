@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom"
 import { useState } from "react"
 import { attendance, punch } from "../../api/attendanceApi"
 import { attendanceRows, time, hours, officeClosure } from "../../utils/attendance"
@@ -74,7 +75,9 @@ export default function Attendance(props) {
   const [dept, filter] = useState("")
   const [dayOnly, limitDay] = useState(false)
   const [picked, select] = useState("")
-  const [list, setList] = useState(false)
+  const { state } = useLocation()
+  const [focus, setFocus] = useState(["Missing checkouts", "Awaiting check-in"].includes(state?.priority) ? state.priority : null)
+  const [list, setList] = useState(Boolean(focus))
   const date = picked || today
   const month = date.slice(0, 7)
   const start = month + "-01"
@@ -91,6 +94,12 @@ export default function Attendance(props) {
   }
   const counts = byDate.get(date) || {}
   const selected = records.filter(row => row.date === date)
+  const focused = focus === "Awaiting check-in"
+    ? selected.filter(row => row.status === "Not Checked In")
+    : focus && props.attendance.filter(row => row.checkIn && !row.checkOut &&
+        employees.some(e => e.active && e._id === row.employee?._id) &&
+        hours(row) === "Missing checkout" &&
+        (!dept || (row.employee.department?._id || row.employee.department) === dept))
   const note = holidays.find(h => h.date === date)?.title
   function choose(day) {
     select(day === today ? "" : day)
@@ -147,7 +156,12 @@ export default function Attendance(props) {
         <button className="primary" onClick={() => correct()}>Correct attendance</button>
       </div>
       <section className="panel attendance-month">
-        <div className="month-bar">
+        {focus ? (
+          <div className="row flex-wrap mb-4">
+            <h2>{focus} · {focused.length}</h2>
+            <button className="btn-outline" onClick={() => setFocus(null)}>Show full month</button>
+          </div>
+        ) : <div className="month-bar">
           <div className="month-nav">
             <button aria-label="Previous month" onClick={() => step(-1)}><FiChevronLeft /></button>
             <input type="month" aria-label="Month" value={month} onChange={e => changeMonth(e.target.value)} />
@@ -157,16 +171,16 @@ export default function Attendance(props) {
             <button aria-pressed={!list} onClick={() => setList(false)}><FiCalendar />Calendar</button>
             <button aria-pressed={list} onClick={() => { limitDay(false); setList(true) }}><FiList />List</button>
           </div>
-        </div>
+        </div>}
         {list ? (
           <>
-            <div className="team-filters mb-4">
+            {!focus && <div className="team-filters mb-4">
               <input aria-label="Date" type="date" value={dayOnly ? date : ""}
                 onChange={e => e.target.value ? choose(e.target.value) : limitDay(false)} />
               {dayOnly && <button className="btn-outline" onClick={() => limitDay(false)}>Full month</button>}
-            </div>
-            <Table key={[month, dept, dayOnly ? date : ""].join("/")}
-              rows={dayOnly ? selected : records} emptyText="No records for this selection"
+            </div>}
+            <Table key={[focus, month, dept, dayOnly ? date : ""].join("/")}
+              rows={focus ? focused : dayOnly ? selected : records} emptyText="No records for this selection"
               columns={{
                 date: r => formatDate(r.date), employee: r => person(r.employee),
                 status: r => badge(r.status), checkIn: r => time(r.checkIn),

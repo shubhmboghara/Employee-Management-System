@@ -152,7 +152,11 @@ function Layout({ path, admin }) {
       return <><Tools count={3} /><Block size="h-9 max-w-md" />
         <Panel><Rows icon count={3} /></Panel><Panel><Rows icon count={2} /></Panel></>
     case "/leaves":
-      return <><Block size="h-16" /><Block size="h-16" /><Tools count={5} /><Records /></>
+      return <>
+        <div className="leave-tools"><Block size="h-20" /><Block size="h-20" /></div>
+        {!admin && <Panel><Tools count={3} /></Panel>}
+        <Tools count={5} /><Records />
+      </>
     case "/reports":
       return <><Tools count={6} /><Records /></>
     case "/requests":

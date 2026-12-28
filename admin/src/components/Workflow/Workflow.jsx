@@ -629,10 +629,10 @@ export default function Workflow(props) {
   if (section === "attendance") return <Requests {...props} kind="Attendance" />
   if (section === "leaves")
     return (
-      <>
+      <div className="leave-tools">
         <LeaveSummary {...props} />
         <Requests {...props} kind="Leave cancellation" />
-      </>
+      </div>
     )
   if (section === "salary" && admin) return <Payroll {...props} />
   if (section === "settings" && admin && user.isSuperAdmin)

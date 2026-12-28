@@ -50,7 +50,7 @@ export default function Operations(props) {
       </div>
       <div className="priority-list">
         {priorities.map(([count, label, path, Icon, tone]) => (
-          <Link key={label} to={path} className={tone}>
+          <Link key={label} to={path} state={{ priority: label }} className={tone}>
             <Icon aria-hidden="true" />
             <span>{label}</span>
             <strong>{count}</strong>

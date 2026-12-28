@@ -519,10 +519,10 @@ export default function Workflow(props) {
   if (section === "attendance") return <Requests {...props} kind="Attendance" />
   if (section === "leaves")
     return (
-      <>
+      <div className="leave-tools">
         <LeaveSummary {...props} />
         <Requests {...props} kind="Leave cancellation" />
-      </>
+      </div>
     )
   return null
 }
