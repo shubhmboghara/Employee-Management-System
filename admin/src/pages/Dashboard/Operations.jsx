@@ -1,3 +1,4 @@
+import { FiArrowUpRight, FiCheckCircle, FiClock, FiInbox, FiAlertCircle, FiCalendar } from "react-icons/fi"
 import { Link } from "react-router-dom"
 import { can } from "../../utils/rbac"
 import { attendanceRows } from "../../utils/attendance"
@@ -7,7 +8,8 @@ export default function Operations(props) {
   const att = can(user, "attendance")
   const work = can(user, "tasks")
   const people = can(user, "employees")
-  if (!att && !work && !people) return null
+  const leave = can(user, "leaves")
+  if (!att && !work && !people && !leave) return null
   const groups = new Map()
   const staff = new Map()
   for (const e of employees.filter(e => e.active)) {
@@ -31,34 +33,46 @@ export default function Operations(props) {
     group.total++
     if (task.status === "Completed") group.done++
   }
+  const priorities = [
+    [work && tasks.filter(t => t.status !== "Completed" && t.deadline < today).length, "Overdue tasks", "/tasks", FiAlertCircle, "urgent"],
+    [att && missing, "Missing checkouts", "/attendance", FiClock, "urgent"],
+    [leave && props.pending.length, "Leave approvals", "/leaves", FiCalendar, "review"],
+    [people && requests.filter(r => r.status === "Pending").length, "Employee requests", "/requests", FiInbox, "review"],
+    [att && waiting, "Awaiting check-in", "/attendance", FiClock, "waiting"],
+  ].filter(([count]) => count > 0)
   return (
-    <section className="panel workday">
-      <div className="row flex-wrap"><h2>Today’s priorities</h2>
-        {people && <Link to="/team">Teams & assets</Link>}
-      </div>
-      <div className="workday-grid">
-        {att && <>
-          <Link to="/attendance"><p>Open shifts</p><strong>{open.length - missing} working</strong></Link>
-          <Link to="/attendance"><p>{missing} missing checkout</p><strong>{waiting} awaiting check-in</strong></Link>
-        </>}
-        {work && <Link to="/tasks"><p>Task follow-up</p>
-          <strong>{tasks.filter(t => t.status !== "Completed" && t.deadline < today).length} overdue</strong>
-        </Link>}
-        {people && <Link to="/requests"><p>Employee requests</p>
-          <strong>{requests.filter(r => r.status === "Pending").length} pending</strong>
+    <section className="panel priorities">
+      <div className="row flex-wrap">
+        <h2>Today’s priorities</h2>
+        {att && <Link to="/attendance" className="shift-link">
+          <FiClock />{open.length - missing} working now
         </Link>}
       </div>
-      {(att || work) && groups.size > 0 && <details className="mt-4">
-        <summary className="cursor-pointer">Department performance · this month</summary>
-        <p className="my-3">Active staff · Days worked include half days. Task counts use deadlines this month.</p>
-        {[...groups].map(([name, g]) => (
-          <div className="row flex-wrap py-2" key={name}>
-            <strong>{name}</strong>
-            {att && <p>{g.days} days worked · {g.late} marked late</p>}
-            {work && <p>{g.done} of {g.total} tasks completed</p>}
-          </div>
+      <div className="priority-list">
+        {priorities.map(([count, label, path, Icon, tone]) => (
+          <Link key={label} to={path} className={tone}>
+            <Icon aria-hidden="true" />
+            <span>{label}</span>
+            <strong>{count}</strong>
+            <FiArrowUpRight aria-hidden="true" />
+          </Link>
         ))}
-      </details>}
+        {!priorities.length && <p><FiCheckCircle />No outstanding items</p>}
+      </div>
+      <div className="priority-footer">
+        {people && <Link to="/team">Teams & assets <FiArrowUpRight /></Link>}
+        {(att || work) && groups.size > 0 && <details>
+          <summary className="cursor-pointer">Department performance · this month</summary>
+          <p className="my-3">Active staff · Days worked include half days. Task counts use deadlines this month.</p>
+          {[...groups].map(([name, g]) => (
+            <div className="row flex-wrap py-2" key={name}>
+              <strong>{name}</strong>
+              {att && <p>{g.days} days worked · {g.late} marked late</p>}
+              {work && <p>{g.done} of {g.total} tasks completed</p>}
+            </div>
+          ))}
+        </details>}
+      </div>
     </section>
   )
 }

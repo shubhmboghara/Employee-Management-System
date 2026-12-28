@@ -88,11 +88,19 @@ function SlipPreview({ row, notify }) {
       </div>
       <div className="slip-frame-wrap">
         {loading && (
-          <div className="slip-frame delayed-placeholder p-8 space-y-6" role="status" aria-label="Preparing salary slip">
-            <span className="skeleton w-1/3 h-6" />
-            <span className="skeleton w-2/3" />
-            <span className="skeleton h-24" />
-            <span className="skeleton ml-auto w-1/4" />
+          <div className="slip-frame delayed-placeholder overflow-hidden p-4" role="status" aria-label="Preparing salary slip">
+            <div className="mx-auto h-full aspect-[210/297] max-w-full bg-white p-5 space-y-4">
+              <span className="skeleton w-1/4" />
+              <span className="skeleton h-5 w-1/2" />
+              <span className="skeleton w-2/3" />
+              <span className="skeleton h-12" />
+              {[1, 2, 3, 4, 5, 6].map(i => (
+                <div key={i} className="row">
+                  <span className="skeleton h-2 w-1/3" />
+                  <span className="skeleton h-2 w-1/5" />
+                </div>
+              ))}
+            </div>
           </div>
         )}
         {!loading && error && (

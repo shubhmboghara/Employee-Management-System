@@ -723,7 +723,7 @@ export default function Dashboard(props) {
               />
             )}
           </div>
-          <Operations {...props} />
+          <Operations {...props} pending={pending} />
           {(canAtt || canEmp || can(user, "directory")) && (
             <div className="charts">
               {canAtt && <Trends weekly={weekly} onSelect={openDay} />}
