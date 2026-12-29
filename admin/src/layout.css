@@ -1793,7 +1793,39 @@ dl dd {
 #navigation {
   height: 100dvh;
   overflow: hidden;
-  padding-block: 16px max(10px, env(safe-area-inset-bottom));
+  padding: 12px 12px max(10px, env(safe-area-inset-bottom));
+  gap: 8px;
+}
+#navigation > .row {
+  margin: 0;
+  padding: 2px 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+#navigation .brand { margin: 0; }
+#navigation .nav-section {
+  margin-inline: 10px;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+#navigation a,
+#navigation > button {
+  padding-inline: 10px;
+  gap: 10px;
+  color: #d4d4d8;
+  border: none;
+  border-radius: 8px;
+}
+#navigation a.active { color: #000; }
+#navigation a:not(.active):hover,
+#navigation > button:hover { color: white; }
+#navigation > button {
+  position: relative;
+}
+#navigation > button::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0 auto;
+  border-top: 1px solid var(--line);
 }
 #navigation > .row,
 #navigation > button {
@@ -1804,11 +1836,13 @@ dl dd {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin-inline: -4px -12px;
-  padding: 4px 12px 4px 4px;
+  margin-inline: -4px -8px;
+  padding-inline: 4px 8px;
+  scrollbar-color: #525252 transparent;
+  mask-image: linear-gradient(transparent, black 4px, black calc(100% - 4px), transparent);
+  padding-block: 4px;
   scroll-padding-block: 4px;
   scrollbar-width: thin;
-  scrollbar-color: #626262 transparent;
 }
 .sidebar-menu::-webkit-scrollbar { width: 5px; }
 .sidebar-menu::-webkit-scrollbar-thumb { background: #626262; border-radius: 5px; }
