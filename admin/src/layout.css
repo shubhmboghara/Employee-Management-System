@@ -504,13 +504,23 @@
   }
 
   .nav-section {
-    margin: 11px 8px 3px;
+    width: 100%;
+    justify-content: space-between;
+    margin: 12px 0 3px;
+    padding: 4px 9px;
+    min-height: 28px;
+    background: transparent;
     font-size: 0.67rem;
     font-weight: 620;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #8a8a93;
+    color: #b6b6bf;
   }
+  .nav-section:hover { color: white; background: #18181b; }
+  .nav-section svg { font-size: 15px; }
+  .nav-section[aria-expanded=false] svg { transform: rotate(-90deg); }
+  .nav-section[aria-expanded=false] { color: #dedee4; }
+
 
   aside a,
   aside > button {
@@ -519,10 +529,10 @@
     justify-content: flex-start;
     width: 100%;
     padding: 5px 9px;
-    min-height: 30px;
+    min-height: 36px;
     gap: 8px;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.25;
     font-weight: 500;
     color: #b4b4bc;
@@ -532,10 +542,10 @@
   aside a svg,
   aside > button svg {
     flex: none;
-    width: 15px;
-    height: 15px;
-    font-size: 15px;
-    color: #8e8e97;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: #aaaab4;
   }
 
   aside a:hover,
@@ -944,7 +954,7 @@
   /* Unified single-border metric strip (Linear/Stripe style) */
   .metrics {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
@@ -956,6 +966,7 @@
   }
 
   .metric {
+    align-items: flex-start;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -1010,7 +1021,8 @@
   }
 
   .metric p {
-    font-size: 0.78rem;
+    max-width: 100%;
+    font-size: 0.8rem;
     font-weight: 450;
     color: var(--muted);
     white-space: nowrap;
@@ -1629,38 +1641,26 @@
   }
 
   .chart-chips {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 3px 4px;
-    margin-top: 10px;
-    padding-top: 8px;
-    border-top: 1px solid var(--soft);
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    margin: 4px 12px 0 26px;
   }
-
-  .chart-chips-label {
-    font-size: 0.72rem;
-    font-weight: 550;
-    color: var(--muted);
-    margin-right: 4px;
+  .chart-chips.months {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin-inline: 30px 0;
   }
-
-  .chart-chip {
-    min-height: 24px;
-    padding: 2px 8px;
-    border-radius: 5px;
-    border: 1px solid transparent;
+  .chart-chips .chart-chip {
+    min-height: 36px;
+    padding: 2px 0;
+    flex-direction: column;
+    gap: 0;
     background: transparent;
     color: var(--muted);
-    font-size: 0.72rem;
+    font-size: .8rem;
     font-weight: 550;
   }
-
-  .chart-chip:hover {
-    background: var(--soft);
-    border-color: var(--line);
-    color: var(--accent);
-  }
+  .chart-chip small { margin: 0; font-size: .65rem; }
+  .chart-chips .chart-chip:hover { background: var(--soft); color: var(--brand); }
 
   .progress-btn {
     display: block;
@@ -2449,13 +2449,14 @@
     }
   }
 
-  @media (max-width: 1024px) {
+  @media screen and (max-width: 1024px) {
     .record-search,
     .record-pages,
     .page-head > .flex {
       flex-wrap: wrap;
     }
     .record-search-wrap {
+      min-width: 0;
       flex: 1 1 180px;
       max-width: none;
     }
@@ -2585,7 +2586,7 @@
     }
   }
 
-  @media (min-width: 700px) and (max-width: 1024px) {
+  @media screen and (min-width: 700px) and (max-width: 1024px) {
     .record-table tbody {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2743,7 +2744,7 @@
       padding-inline: 6px;
       font-size: 0.88rem;
     }
-    .report-filters > :is(label:first-child, label:last-of-type, div) {
+    .report-filters > :is(label:first-child, button, div) {
       grid-column: 1 / -1;
     }
     .report-filters button {
@@ -2782,10 +2783,8 @@
     .btn-outline {
       min-height: 44px;
     }
-    .overview > .overview-actions,
-    .overview > .overview-actions > .primary {
-      width: 100%;
-    }
+    .overview > .overview-actions { width: 100%; }
+    .overview-actions > .primary { flex: 1; }
     .tools > label {
       width: 100%;
     }
@@ -2943,4 +2942,42 @@ header .notif-count {
     white-space: normal;
     overflow-wrap: break-word;
   }
+}
+
+@media screen {
+  .report-scope[hidden] { display: none; }
+  .report-scope { background: var(--soft); padding: 14px; border-radius: var(--radius-md); }
+  .report-scope > label { flex: 1 1 170px; min-width: 0; }
+  .report-filters > button[aria-expanded=true] { color: var(--brand); background: var(--tint); }
+  .report-filters > label { min-width: 0; }
+  .report-filters > label:first-child { flex: 1 1 155px; max-width: 250px; }
+  .report-filters > label input { width: 100%; }
+  .charts > :only-child { grid-column: 1 / -1; }
+  .metrics:empty, .charts:empty { display: none; }
+  .panel.priorities {
+    display: flex;
+    gap: 10px 20px;
+    flex-wrap: wrap;
+    align-items: center;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  .priorities-head { margin: 0; flex-direction: column; align-items: start; gap: 4px; }
+  .priorities-head h2 { text-transform: none; letter-spacing: 0; font-size: .95rem; color: var(--accent); }
+  .priorities-head .shift-link { margin: 0; }
+  .priority-footer { margin: 0 0 0 auto; border: none; padding: 0; flex-direction: column; align-items: end; gap: 0; }
+  .priority-footer details { min-width: 0; }
+  .priority-footer:has(details[open]) { width: 100%; align-items: stretch; }
+}
+@media screen and (max-width: 1023px) {
+  #navigation .nav-section { min-height: 40px; }
+  .priority-footer { flex-direction: row; width: 100%; flex-wrap: wrap; align-items: center; }
+  .priority-footer details[open] { flex-basis: 100%; }
+  .priorities-head { flex-direction: row; width: 100%; justify-content: space-between; }
+  .chart-chips .chart-chip { min-height: 42px; }
+}
+@media screen and (max-width: 720px) {
+  .report-filters > label:first-child { max-width: none; }
+  .report-filters > div { margin-left: 0; }
 }

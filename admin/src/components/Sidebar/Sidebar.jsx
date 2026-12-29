@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react"
-import { NavLink } from "react-router-dom"
-import { FiLogOut, FiX } from "react-icons/fi"
+import { useEffect, useRef, useState } from "react"
+import { NavLink, useLocation } from "react-router-dom"
+import { FiChevronDown, FiLogOut, FiX } from "react-icons/fi"
 export const Brand = () => (
   <div className="brand">
     <span className="logo">
@@ -35,6 +35,19 @@ const sections = {
 }
 
 export default function Sidebar({ links, open, close, logout }) {
+  const { pathname } = useLocation()
+  const [expanded, setExpanded] = useState({ "Daily work": true, People: true })
+  const groups = new Map()
+  for (const link of links) {
+    const section = sections[link[0]]
+    if (!groups.has(section)) groups.set(section, [])
+    groups.get(section).push(link)
+  }
+  useEffect(() => {
+    const section = sections[pathname]
+    if (section) setExpanded(previous => ({ ...previous, [section]: true }))
+  }, [pathname])
+
   const drawer = useRef(null)
   useEffect(() => {
     if (!open) return
@@ -74,15 +87,27 @@ export default function Sidebar({ links, open, close, logout }) {
         </div>
 
         <div className="sidebar-menu">
-          {links.map(([path, name, Icon], index) => (
-            <div key={path}>
-              {sections[path] && sections[path] !== sections[links[index - 1]?.[0]] && (
-                <div className="nav-section">{sections[path]}</div>
+          {Array.from(groups, ([section, items]) => (
+            <div key={section || "dashboard"}>
+              {section && (
+                <button
+                  type="button"
+                  className="nav-section"
+                  aria-expanded={!!expanded[section]}
+                  onClick={() => setExpanded(previous => ({ ...previous, [section]: !previous[section] }))}
+                >
+                  {section}
+                  <FiChevronDown aria-hidden="true" />
+                </button>
               )}
-              <NavLink to={path} onClick={close}>
-                <Icon aria-hidden="true" />
-                {name}
-              </NavLink>
+              <div hidden={!!section && !expanded[section]}>
+                {items.map(([path, name, Icon]) => (
+                  <NavLink key={path} to={path} onClick={close}>
+                    <Icon aria-hidden="true" />
+                    {name}
+                  </NavLink>
+                ))}
+              </div>
             </div>
           ))}
         </div>

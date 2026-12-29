@@ -87,10 +87,10 @@ function Dashboard({ admin }) {
             </div>
           ))}
         </div>
-        <section className="panel priorities space-y-3">
+        <section className="panel priorities">
           <Block size="h-3 w-36" />
           <div className="flex flex-wrap gap-2">
-            {repeat(4, i => <Block key={i} size="h-8 w-36" />)}
+            {repeat(3, i => <Block key={i} size="h-8 w-36" />)}
           </div>
         </section>
         <div className="charts">
@@ -193,8 +193,8 @@ export default function Skeleton({ path = "/", admin = true, full = false }) {
   return <>
     <aside aria-hidden="true" className="pending-sidebar">
       <Block size="w-32 h-8 mb-3 shrink-0" />
-      {(admin ? [1, 4, 4, 2, 2, 2] : [1, 4, 3, 3]).map((count, i) => (
-        <div key={i} className="flex flex-col justify-around" style={{ flex: count }}>
+      {(admin ? [1, 4, 4, 0, 0, 0] : [1, 4, 3, 3]).map((count, i) => (
+        <div key={i} className="flex flex-col justify-around" style={{ flex: count || 1 }}>
           {i > 0 && <Block size="w-16 h-2" />}
           {repeat(count, j => <Block key={j} size="w-3/4 h-3" />)}
         </div>

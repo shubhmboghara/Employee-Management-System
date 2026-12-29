@@ -22,7 +22,8 @@
     print-color-adjust: exact;
   }
   .content:has(.report-panel) > :not(.report-panel),
-  .report-panel > h2, .report-panel > p { display: none !important; }
+  .report-panel > .print-summary + div { display: none !important; }
+  .report-panel > .overflow-auto { overflow: visible !important; }
   .print-summary {
     display: block;
     color: #525368;
