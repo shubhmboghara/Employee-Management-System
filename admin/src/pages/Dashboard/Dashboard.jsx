@@ -378,7 +378,7 @@ function Trends({ weekly, monthly, onSelect }) {
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--line)" />
-            <XAxis hide={Boolean(onSelect)}
+            <XAxis
               dataKey="name"
               tickFormatter={(name) => name.split(" ")[0]}
               tickLine={false}
@@ -433,17 +433,16 @@ function Trends({ weekly, monthly, onSelect }) {
         {details.render((row) => <ChartTooltip row={row} weekly={weekly} />)}
       </div>
       {onSelect && (
-        <div className={weekly ? "chart-chips weekdays" : "chart-chips months"}>
+        <div className="chart-chips">
+          <span className="chart-chips-label">Inspect:</span>
           {data.map((item) => (
             <button
               type="button"
               key={item.date || item.month || item.name}
               className="chart-chip"
-              aria-label={item.fullDate || item.fullMonth || item.name}
               onClick={() => onSelect(item)}
             >
-              {item.name.split(" ")[0]}
-              {item.isOff && <small>Off</small>}
+              {item.name}
             </button>
           ))}
         </div>
@@ -816,16 +815,20 @@ export default function Dashboard(props) {
                 title="Present today"
                 Icon={FiClock}
                 value={current.Present}
-                caption={current.Absent + " absent · " + current.Pending + " not checked in"}
+                caption={
+                  current.Pending
+                    ? current.Pending + " not checked in · " + current.Leave + " leave"
+                    : current.Absent + " absent · " + current.Leave + " leave"
+                }
                 to="/attendance"
               />
             )}
             {canLeave && (
               <Metric
-                title={canAtt ? "On leave today" : "Leave requests"}
+                title="Leave requests"
                 Icon={FiCalendar}
-                value={canAtt ? current.Leave : pending.length}
-                caption={canAtt ? "Approved time off" : "Pending requests"}
+                value={pending.length}
+                caption={pending.length ? "Awaiting approval" : "All reviewed"}
                 to="/leaves"
               />
             )}

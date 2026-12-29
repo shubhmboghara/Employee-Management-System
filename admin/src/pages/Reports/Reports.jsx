@@ -1,4 +1,3 @@
-import { FiSliders } from "react-icons/fi"
 import "./print.css"
 import { useState, useEffect } from "react"
 import { reportRows, exportCsv } from "../../utils/reports"
@@ -12,8 +11,6 @@ export default function Reports(props) {
     [dept, department] = useState(""),
     [id, employee] = useState(""),
     [query, search] = useState("")
-  const [more, setMore] = useState(false)
-  const filterCount = [dept, id, query.trim()].filter(Boolean).length
   const earliest = (data.employees || [])
     .map((e) => e.joiningDate)
     .concat(data.today)
@@ -78,20 +75,6 @@ export default function Reports(props) {
           To
           <input type="date" value={to} onChange={(e) => setRange({ to: e.target.value })} />
         </label>
-        <button type="button" className="btn-outline" aria-expanded={more} aria-controls="report-scope"
-          onClick={() => setMore(!more)}>
-          <FiSliders aria-hidden="true" /> Filters{filterCount > 0 && " (" + filterCount + ")"}
-        </button>
-        <div className="flex items-center gap-2 ml-auto max-[720px]:ml-0">
-          <button type="button" disabled={!rows.length} className="primary" onClick={() => exportCsv(type, rows)}>
-            Export CSV
-          </button>
-          <button type="button" disabled={!rows.length} className="btn-outline" onClick={() => window.print()}>
-            Print
-          </button>
-        </div>
-      </div>
-      <div id="report-scope" className="report-scope tools" hidden={!more}>
         <label>
           Department
           <select
@@ -128,9 +111,14 @@ export default function Reports(props) {
             onChange={(e) => search(e.target.value)}
           />
         </label>
-        {filterCount > 0 && <button type="button" onClick={() => { department(""); employee(""); search("") }}>
-          Clear filters
-        </button>}
+        <div className="flex items-center gap-2 ml-auto max-[720px]:ml-0">
+          <button type="button" disabled={!rows.length} className="primary" onClick={() => exportCsv(type, rows)}>
+            Export CSV
+          </button>
+          <button type="button" disabled={!rows.length} className="btn-outline" onClick={() => window.print()}>
+            Print
+          </button>
+        </div>
       </div>
       <section className="panel panel-table report-panel">
         <div className="print-summary">
