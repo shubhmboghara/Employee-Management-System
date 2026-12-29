@@ -121,10 +121,7 @@ export default function Notices(props) {
         }
       }
       if (run) {
-        await run(
-          task,
-          `${missing.length} ${missing.length === 1 ? "holiday" : "holidays"} auto-detected and added`,
-        )
+        await run(task, `${missing.length} holiday(s) auto-detected and added`)
       } else {
         await task()
       }
@@ -151,10 +148,9 @@ export default function Notices(props) {
                 type="button"
                 className="btn-outline"
                 disabled={detecting}
-                aria-busy={detecting}
                 onClick={autoDetectHolidays}
               >
-                {detecting ? "Detecting…" : "Auto-Detect Holidays"}
+                {detecting ? "Detecting..." : "Auto-Detect Holidays"}
               </button>
             )}
             <button type="button" className="primary" onClick={() => open()}>

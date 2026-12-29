@@ -15,13 +15,13 @@ import {
 import { useState, useRef, useEffect } from "react"
 import { formatDateTime } from "../Table/Table"
 const iconFor = (cat) => {
-  if (cat === "leave") return <FiCalendar aria-hidden="true" />
-  if (cat === "task") return <FiCheckSquare aria-hidden="true" />
-  if (cat === "salary") return <FiCreditCard aria-hidden="true" />
-  if (cat === "announcement") return <FiRadio aria-hidden="true" />
-  if (cat === "holiday") return <FiSun aria-hidden="true" />
-  if (cat === "role") return <FiShield aria-hidden="true" />
-  return <FiBell aria-hidden="true" />
+  if (cat === "leave") return <FiCalendar />
+  if (cat === "task") return <FiCheckSquare />
+  if (cat === "salary") return <FiCreditCard />
+  if (cat === "announcement") return <FiRadio />
+  if (cat === "holiday") return <FiSun />
+  if (cat === "role") return <FiShield />
+  return <FiBell />
 }
 export default function Navbar({ title, menuOpen, compact, toggle, user, notifications, read, readAll, logout }) {
   const [menu, set] = useState("")
@@ -64,62 +64,57 @@ export default function Navbar({ title, menuOpen, compact, toggle, user, notific
         <button type="button" id="navigation-toggle" aria-controls="navigation"
           aria-expanded={mobile ? menuOpen : !compact}
           onClick={() => { set(""); toggle() }} aria-label="Menu">
-          <FiMenu aria-hidden="true" />
+          <FiMenu />
         </button>
         <strong className="sm:hidden text-base tracking-tight">EMS</strong>
         <p className="hidden sm:block">
-          Admin Console
-          <span aria-hidden="true" className="mx-2 opacity-60">/</span>
-          <strong>{title}</strong>
+          Admin Console　/　<strong>{title}</strong>
         </p>
       </div>
       <div className="flex gap-1 items-center">
         <button
           type="button"
-          className="relative min-w-[36px] px-2"
+          className="relative"
           onClick={() => set(menu === "alerts" ? "" : "alerts")}
-          aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+          aria-label="Notifications"
           aria-expanded={menu === "alerts"}
         >
-          <FiBell aria-hidden="true" />
+          <FiBell />
           {unreadCount > 0 && (
-            <span className="notif-count" aria-hidden="true">
+            <span className="notif-count" aria-label={unreadCount + " unread"}>
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
         </button>
         <button
           type="button"
-          aria-label={`Account menu, ${user.name}`}
+          aria-label="Account menu"
           aria-expanded={menu === "profile"}
           onClick={() => set(menu === "profile" ? "" : "profile")}
         >
           {user.image && !brokenAvatar ? (
             <img src={user.image} alt="" onError={() => setBrokenAvatar(true)} />
           ) : (
-            <b className="avatar" aria-hidden="true">{user.name[0]}</b>
+            <b className="avatar">{user.name[0]}</b>
           )}
           <span className="hidden sm:block text-left">
             {user.name}
             <p>{user.isSuperAdmin ? "Super Admin" : user.role}</p>
           </span>
-          <FiChevronDown aria-hidden="true" />
+          <FiChevronDown />
         </button>
       </div>
       {menu && (
-        <section
-          className={"panel dropdown " + (menu === "alerts" ? "dropdown-alerts" : "")}
-          aria-label={menu === "alerts" ? "Notifications" : "Account"}
-        >
+        <section className="panel dropdown" aria-label={menu === "alerts" ? "Notifications" : "Account"}>
           {menu === "alerts" ? (
             <>
-              <div className="dropdown-head">
+              <div className="row">
                 <h2>Notifications</h2>
                 {hasRealUnread && readAll && (
                   <button
                     type="button"
                     disabled={busyAll}
-                    className="btn-ghost"
+                    className="btn-outline"
                     onClick={async () => {
                       setBusyAll(true)
                       try {
@@ -133,9 +128,7 @@ export default function Navbar({ title, menuOpen, compact, toggle, user, notific
                   </button>
                 )}
               </div>
-              {!notifications.length && (
-                <p className="py-6 text-center text-xs">All caught up</p>
-              )}
+              {!notifications.length && <p>All caught up</p>}
               {notifications.map((n) => (
                 <button
                   type="button"
@@ -153,45 +146,29 @@ export default function Navbar({ title, menuOpen, compact, toggle, user, notific
                 >
                   <span className="dropdown-icon">{iconFor(n.category)}</span>
                   <span className="grow text-left">
-                    <span className="block leading-snug text-[13px]">
-                      {!n.read && !n.synthetic && (
-                        <>
-                          <i aria-hidden="true" />
-                          <span className="sr-only">Unread: </span>
-                        </>
-                      )}
+                    <span className="block leading-snug">
+                      {!n.read && !n.synthetic && <i />}
                       {n.message}
                     </span>
-                    {n.createdAt && (
-                      <p className="text-[11px] mt-0.5">{formatDateTime(n.createdAt)}</p>
-                    )}
+                    {n.createdAt && <p className="text-xs mt-0.5">{formatDateTime(n.createdAt)}</p>}
                   </span>
                 </button>
               ))}
             </>
           ) : (
             <>
-              <div className="dropdown-account">
-                <strong>{user.name}</strong>
-                <p>{user.email || (user.isSuperAdmin ? "Super Admin" : user.role)}</p>
-                {user.email && (
-                  <p className="mt-0.5 text-[11px] font-medium">
-                    {user.isSuperAdmin ? "Super Admin" : user.role}
-                  </p>
-                )}
-              </div>
               <Link className="dropdown-item" onClick={() => set("")} to="/settings">
-                <FiSettings aria-hidden="true" /> Settings
+                <FiSettings /> Settings
               </Link>
               <button
                 type="button"
-                className="dropdown-item dropdown-danger"
+                className="dropdown-item"
                 onClick={() => {
                   set("")
                   logout()
                 }}
               >
-                <FiLogOut aria-hidden="true" /> Logout
+                <FiLogOut /> Logout
               </button>
             </>
           )}

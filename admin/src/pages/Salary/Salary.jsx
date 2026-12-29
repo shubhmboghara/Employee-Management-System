@@ -118,13 +118,12 @@ function SlipPreview({ row, notify }) {
       </div>
       <div className="detail-footer">
         <span className="slip-file-pill">
-          <FiFileText size={14} aria-hidden="true" /> {filename}
+          <FiFileText size={14} /> {filename}
         </span>
         <div className="slip-actions">
           {asset?.url && (
             <a className="btn-outline" href={asset.url} target="_blank" rel="noreferrer">
-              <FiExternalLink aria-hidden="true" /> Open PDF
-              <span className="sr-only"> (opens in new tab)</span>
+              <FiExternalLink /> Open PDF
             </a>
           )}
           <button
@@ -133,7 +132,7 @@ function SlipPreview({ row, notify }) {
             disabled={saving || loading}
             onClick={handleDownload}
           >
-            <FiDownload aria-hidden="true" /> {saving ? "Saving…" : "Download PDF"}
+            <FiDownload /> {saving ? "Saving…" : "Download PDF"}
           </button>
         </div>
       </div>
@@ -226,11 +225,12 @@ export default function Salary(props) {
         latest && (
           <div className="flex justify-end">
             <button type="button" className="primary" onClick={() => openPreview(latest)}>
-              <FiEye aria-hidden="true" /> Preview latest payslip ({formatMonth(latest.month)})
+              <FiEye /> Preview latest payslip ({formatMonth(latest.month)})
             </button>
           </div>
         )
       )}
+      <Workflow {...props} />
       <div className="salary-summary">
         <div className="salary-stat">
           <span>Total payslips</span>
@@ -240,59 +240,42 @@ export default function Salary(props) {
         <div className="salary-stat paid">
           <span>Total paid</span>
           <strong>{inr(paidTotal)}</strong>
-          <p>{paidRows.length} {paidRows.length === 1 ? "paid slip" : "paid slips"}</p>
+          <p>{paidRows.length} paid slip(s)</p>
         </div>
         <div className="salary-stat pending">
           <span>Pending payout</span>
           <strong>{inr(pendingTotal)}</strong>
-          <p>{pendingRows.length} {pendingRows.length === 1 ? "pending slip" : "pending slips"}</p>
+          <p>{pendingRows.length} pending slip(s)</p>
         </div>
       </div>
       <div className="salary-table-wrap">
         <Table
           rows={salary}
-          searchKeys={["month", "employeeId", "name", "status", "reference"]}
+          stickyActions
+          searchKeys={["month", "employeeId", "name", "status"]}
           emptyText="No salary records yet"
-          sortValues={{
-            employee: (r) => r.name || "",
-            payment: (r) => r.paidAt || "",
-          }}
           columns={{
             month: (r) => <span className="whitespace-nowrap">{formatMonth(r.month)}</span>,
             ...(admin
               ? {
-                  employee: (r) => (
-                    <div className="min-w-0">
-                      <div className="font-medium text-[var(--accent)] leading-tight whitespace-nowrap">
-                        {r.name}
-                      </div>
-                      <p className="text-[11px] leading-tight mt-0.5 tabular-nums whitespace-nowrap">
-                        {r.employeeId}
-                      </p>
-                    </div>
-                  ),
+                  employeeId: (r) => <span className="whitespace-nowrap">{r.employeeId}</span>,
+                  name: (r) => <span className="whitespace-nowrap">{r.name}</span>,
                 }
               : {}),
-            basicSalary: (r) => <span className="whitespace-nowrap tabular-nums">{inr(r.basicSalary)}</span>,
+            basicSalary: (r) => <span className="whitespace-nowrap">{inr(r.basicSalary)}</span>,
             ...(admin
               ? {}
               : {
-                  allowances: (r) => <span className="whitespace-nowrap tabular-nums">{inr(r.allowances)}</span>,
-                  bonus: (r) => <span className="whitespace-nowrap tabular-nums">{inr(r.bonus)}</span>,
-                  deductions: (r) => <span className="whitespace-nowrap tabular-nums">{inr(r.deductions)}</span>,
+                  allowances: (r) => <span className="whitespace-nowrap">{inr(r.allowances)}</span>,
+                  bonus: (r) => <span className="whitespace-nowrap">{inr(r.bonus)}</span>,
+                  deductions: (r) => <span className="whitespace-nowrap">{inr(r.deductions)}</span>,
                 }),
-            gross: (r) => <span className="whitespace-nowrap tabular-nums">{inr(r.gross)}</span>,
-            net: (r) => <strong className="whitespace-nowrap tabular-nums">{inr(r.net)}</strong>,
+            gross: (r) => <span className="whitespace-nowrap">{inr(r.gross)}</span>,
+            net: (r) => <strong className="whitespace-nowrap">{inr(r.net)}</strong>,
             status: (r) => badge(r.status),
-            payment: (r) => (
-              <div className="min-w-0">
-                <div className="whitespace-nowrap">{r.paidAt ? formatDate(r.paidAt) : "—"}</div>
-                {r.reference && (
-                  <p className="text-[11px] leading-tight mt-0.5 tabular-nums whitespace-nowrap">
-                    {r.reference}
-                  </p>
-                )}
-              </div>
+            reference: null,
+            paidAt: (r) => (
+              <span className="whitespace-nowrap">{r.paidAt ? formatDate(r.paidAt) : "—"}</span>
             ),
           }}
           actions={(row) => (
@@ -302,17 +285,16 @@ export default function Salary(props) {
                 className="btn-outline"
                 onClick={() => openPreview(row)}
               >
-                <FiEye aria-hidden="true" /> Preview
+                <FiEye /> Preview
               </button>
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-outline"
                 disabled={downloading === row._id}
-                aria-busy={downloading === row._id}
                 onClick={() => slip(row)}
                 aria-label={"Download PDF slip for " + row.name + " " + formatMonth(row.month)}
               >
-                <FiDownload aria-hidden="true" /> {downloading === row._id ? "Saving…" : "PDF"}
+                <FiDownload /> {downloading === row._id ? "Saving…" : "PDF"}
               </button>
               {admin && row.status !== "Paid" && (
                 <button
@@ -334,7 +316,6 @@ export default function Salary(props) {
           )}
         />
       </div>
-      <Workflow {...props} />
     </>
   )
 }

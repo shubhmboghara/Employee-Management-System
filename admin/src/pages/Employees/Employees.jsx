@@ -19,7 +19,6 @@ export const personal = [
 export function employeeForm({ edit, departments, designations }, row) {
   edit({
     title: row ? "Edit employee" : "Add employee",
-    className: "modal-wide",
     note: row
       ? "Changing an employee's email resets their password, revokes their session, and sends a new activation code."
       : undefined,
@@ -112,17 +111,32 @@ export default function Employees(props) {
   return (
     <>
       <div className="page-head">
-        <div>
-          <h1>{title || "Employees"}</h1>
-          <p>
-            {employees.filter((e) => e.active).length} active · {employees.length} total
-          </p>
-        </div>
+        <h1>{title || "Employees"}</h1>
         <button type="button" className="primary" onClick={() => employeeForm(props)}>
           + Add employee
         </button>
       </div>
+      <Workflow {...props} />
+      <div className="tools">
+        <select aria-label="Department" value={dept} onChange={(e) => set(e.target.value)}>
+          <option value="">All departments</option>
+          {departments.map((d) => (
+            <option key={d._id} value={d._id}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Status" value={status} onChange={(e) => filter(e.target.value)}>
+          <option value="">All statuses</option>
+          <option>Active</option>
+          <option>Inactive</option>
+        </select>
+        {(dept || status) && (
+          <button onClick={() => { set(""); filter("") }}>Clear filters</button>
+        )}
+      </div>
       <Table
+        stickyActions
         searchKeys={["employeeId", "name", "email", "phone", "department", "designation", "status"]}
         rows={employees
           .filter(
@@ -132,45 +146,6 @@ export default function Employees(props) {
           )
           .map((e) => ({ ...e, status: e.active ? "Active" : "Inactive" }))}
         emptyText={dept || status ? "No employees match these filters" : "No employees yet"}
-        toolbar={
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Department"
-              className="w-auto min-h-[32px] py-1 text-[13px]"
-              value={dept}
-              onChange={(e) => set(e.target.value)}
-            >
-              <option value="">All departments</option>
-              {departments.map((d) => (
-                <option key={d._id} value={d._id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Status"
-              className="w-auto min-h-[32px] py-1 text-[13px]"
-              value={status}
-              onChange={(e) => filter(e.target.value)}
-            >
-              <option value="">All statuses</option>
-              <option>Active</option>
-              <option>Inactive</option>
-            </select>
-            {(dept || status) && (
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => {
-                  set("")
-                  filter("")
-                }}
-              >
-                Clear
-              </button>
-            )}
-          </div>
-        }
         columns={{
           name: person,
           department: null,
@@ -187,17 +162,10 @@ export default function Employees(props) {
                   title: "Employee profile",
                   className: "modal-wide",
                   content: (
-                    <ProfileSheet
-                      user={row}
-                      settings={props.settings}
-                      manager={employees.find((e) => e._id === row.manager && e.active)}
-                    >
+                    <ProfileSheet user={row} settings={props.settings}
+                      manager={employees.find(e => e._id === row.manager && e.active)}>
                       <Photo id={row._id} run={run} edit={edit} user={row} />
-                      <button
-                        type="button"
-                        className="primary"
-                        onClick={() => employeeForm(props, row)}
-                      >
+                      <button className="primary" onClick={() => employeeForm(props, row)}>
                         <FiEdit2 aria-hidden="true" /> Edit employee
                       </button>
                     </ProfileSheet>
@@ -207,17 +175,15 @@ export default function Employees(props) {
             >
               View
             </button>
-            <button type="button" className="btn-ghost" onClick={() => employeeForm(props, row)}>
+            <button type="button" className="btn-outline" onClick={() => employeeForm(props, row)}>
               Edit
             </button>
-            <span className="record-actions-sep" aria-hidden="true" />
-            <button type="button" className="btn-ghost" onClick={() => manageAccess(row)}>
+            <button type="button" className="btn-outline" onClick={() => manageAccess(row)}>
               <FiShield aria-hidden="true" /> Access
             </button>
           </>
         )}
       />
-      <Workflow {...props} />
     </>
   )
 }

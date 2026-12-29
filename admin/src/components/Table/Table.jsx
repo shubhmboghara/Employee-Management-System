@@ -1,7 +1,5 @@
 import { useState, useMemo } from "react"
-import { FiSearch, FiInbox } from "react-icons/fi"
 import { label } from "../Form/Form"
-
 export const inr = (value) =>
   Number(value).toLocaleString("en-IN", {
     style: "currency",
@@ -47,20 +45,14 @@ export function Avatar({ user }) {
   const [broken, setBroken] = useState(false)
   if (user?.image && !broken)
     return <img alt="" src={user.image} onError={() => setBroken(true)} />
-  return (
-    <b className="avatar" aria-hidden="true">
-      {user?.name?.[0] || "?"}
-    </b>
-  )
+  return <b className="avatar">{user?.name?.[0] || "?"}</b>
 }
 export const person = (user) => (
-  <div className="flex items-center gap-2.5 min-w-0">
+  <div className="flex items-center gap-3">
     <Avatar user={user} />
-    <div className="min-w-0">
-      <div className="font-medium text-[var(--accent)] leading-tight truncate">{user.name}</div>
-      {user.employeeId && (
-        <p className="text-[11.5px] leading-tight mt-0.5 tabular-nums">{user.employeeId}</p>
-      )}
+    <div>
+      {user.name}
+      <p>{user.employeeId}</p>
     </div>
   </div>
 )
@@ -90,7 +82,6 @@ export default function Table({
   stickyActions = false,
   searchKeys,
   sortValues = {},
-  toolbar,
 }) {
   const [query, search] = useState(""),
     [page, go] = useState(0),
@@ -115,43 +106,36 @@ export default function Table({
     }
     return list
   }, [rows, query, sort, direction, keys.join("|"), activeSearchKeys.join("|")])
-  if (!rows.length && !query && !toolbar)
+  if (!rows.length && !query)
     return (
       <section className="panel">
-        <div role="status" className="record-empty">
-          <FiInbox aria-hidden="true" className="text-[var(--muted)]" size={20} />
-          <p>{emptyText}</p>
-        </div>
+        <p role="status" className="record-empty">{emptyText}</p>
       </section>
     )
-  const totalPages = Math.max(1, Math.ceil(filtered.length / limit))
-  const current = Math.min(page, totalPages - 1)
+  const current = Math.min(page, Math.max(0, Math.ceil(filtered.length / limit) - 1))
   const startIdx = filtered.length ? current * limit + 1 : 0
   const endIdx = Math.min(filtered.length, (current + 1) * limit)
   return (
-    <section className="panel panel-table">
-      {(!hideSearch || toolbar) && (
-        <div className="row flex-wrap record-search">
-          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-            {!hideSearch && (
-              <div className="record-search-wrap">
-                <FiSearch aria-hidden="true" />
-                <input
-                  type="search"
-                  placeholder="Search records…"
-                  aria-label="Search"
-                  value={query}
-                  onChange={(e) => {
-                    search(e.target.value)
-                    go(0)
-                  }}
-                />
-              </div>
-            )}
-            {toolbar}
-          </div>
-          <p className="whitespace-nowrap text-[12px] tabular-nums" aria-live="polite">
-            {filtered.length + (filtered.length === 1 ? " record" : " records")}
+    <section className="panel">
+      {!hideSearch && (
+        <div className="row mb-4 record-search">
+          <input
+            type="search"
+            className="max-w-xs"
+            placeholder="Search records…"
+            aria-label="Search"
+            value={query}
+            onChange={(e) => {
+              search(e.target.value)
+              go(0)
+            }}
+          />
+          <p className="whitespace-nowrap">
+            {filtered.length
+              ? filtered.length > limit
+                ? "Showing " + startIdx + "–" + endIdx + " of " + filtered.length
+                : filtered.length + (filtered.length === 1 ? " record" : " records")
+              : "0 records"}
           </p>
         </div>
       )}
@@ -167,11 +151,7 @@ export default function Table({
             }}
           >
             <option value="">Sort by…</option>
-            {keys.map((key) => (
-              <option key={key} value={key}>
-                {label(key)}
-              </option>
-            ))}
+            {keys.map((key) => <option key={key} value={key}>{label(key)}</option>)}
           </select>
           {sort && (
             <button
@@ -205,21 +185,18 @@ export default function Table({
                       reverse(k === sort ? -direction : 1)
                     }}
                   >
-                    {label(k)}{" "}
-                    {sort === k && <span aria-hidden="true">{direction === 1 ? "↑" : "↓"}</span>}
+                    {label(k)} {sort === k ? (direction === 1 ? "↑" : "↓") : ""}
                   </button>
                 </th>
               ))}
-              {actions && <th className="text-right">Actions</th>}
+              {actions && <th>Actions</th>}
             </tr>
           </thead>
           <tbody>
             {filtered.slice(current * limit, (current + 1) * limit).map((row, i) => (
               <tr key={row._id || (row.date || "") + "-" + (row.employee?._id || i)}>
                 {Object.entries(columns).map(([key, render]) => (
-                  <td key={key} data-label={label(key)}>
-                    {renderCell(row, key, render)}
-                  </td>
+                  <td key={key} data-label={label(key)}>{renderCell(row, key, render)}</td>
                 ))}
                 {actions && (
                   <td>
@@ -233,45 +210,28 @@ export default function Table({
       </div>
       {!filtered.length && (
         <div className="record-empty">
-          <FiInbox aria-hidden="true" className="text-[var(--muted)]" size={20} />
           <p role="status">{query.trim() ? "No matching records" : emptyText}</p>
-          {query && (
-            <button
-              type="button"
-              className="btn-outline mt-1"
-              onClick={() => {
-                search("")
-                go(0)
-              }}
-            >
-              Clear search
-            </button>
-          )}
+          {query && <button className="btn-outline mt-3" onClick={() => { search(""); go(0) }}>
+            Clear search
+          </button>}
         </div>
       )}
       {filtered.length > limit && (
-        <div className="row record-pages">
+        <div className="row mt-4 record-pages">
+          <button type="button" className="btn-outline" disabled={!current} onClick={() => go(current - 1)}>
+            Previous
+          </button>
           <p className="whitespace-nowrap">
             Showing {startIdx}–{endIdx} of {filtered.length}
           </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="btn-outline"
-              disabled={!current}
-              onClick={() => go(current - 1)}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              className="btn-outline"
-              disabled={endIdx >= filtered.length}
-              onClick={() => go(current + 1)}
-            >
-              Next
-            </button>
-          </div>
+          <button
+            type="button"
+            className="btn-outline"
+            disabled={endIdx >= filtered.length}
+            onClick={() => go(current + 1)}
+          >
+            Next
+          </button>
         </div>
       )}
     </section>

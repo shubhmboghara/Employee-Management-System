@@ -134,7 +134,7 @@ export default function Tasks({ admin, employees, tasks: rows, today, edit, titl
       <div className="task-tools">
         <div className="task-views" role="group" aria-label="Task view">
           {[["Deadlines", FiCalendar], ["Kanban", FiColumns], ["List", FiList], ["Work log", FiActivity]].map(([name, Icon]) => (
-            <button type="button" key={name} aria-pressed={view === name} onClick={() => setView(name)}>
+            <button key={name} aria-pressed={view === name} onClick={() => setView(name)}>
               <Icon aria-hidden="true" />{name}
             </button>
           ))}
@@ -168,7 +168,7 @@ export default function Tasks({ admin, employees, tasks: rows, today, edit, titl
             emptyText={query || priority ? "No matching updates" : "Progress updates and feedback will appear here."}
             columns={{
               updatedAt: (entry) => formatDateTime(entry.at),
-              title: (entry) => <button type="button" className="task-link" onClick={() => details(entry.task)}>{entry.title}</button>,
+              title: (entry) => <button className="task-link" onClick={() => details(entry.task)}>{entry.title}</button>,
               ...(admin ? { employee: null } : {}),
               author: null,
               status: (entry) => badge(entry.status),
@@ -180,7 +180,7 @@ export default function Tasks({ admin, employees, tasks: rows, today, edit, titl
         <>
           <div className="task-filters" role="group" aria-label="Deadline filter">
             {[{ name: "All", items: matches }, ...groups].map(({ name, items }) => (
-              <button type="button" key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>
+              <button key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>
                 {name} <span>{items.length}</span>
               </button>
             ))}
@@ -189,23 +189,21 @@ export default function Tasks({ admin, employees, tasks: rows, today, edit, titl
             <section className="panel text-center space-y-3">
               <h2>{rows.length ? "No matching tasks" : "No tasks assigned yet"}</h2>
               {(query || priority || filter !== "All") &&
-                <button type="button" className="btn-outline" onClick={clear}>Clear filters</button>}
+                <button className="btn-outline" onClick={clear}>Clear filters</button>}
             </section>
           ) : view === "Deadlines" ? (
             visible.filter((group) => group.items.length).map(({ name, items }) => (
               <section key={name} className="deadline-group">
                 <h2 data-group={name}>{name} <span>{items.length}</span></h2>
                 {items.map((task) => (
-                  <button type="button" className="deadline-row" key={task._id} onClick={() => details(task)}>
+                  <button className="deadline-row" key={task._id} onClick={() => details(task)}>
                     <span className="task-date">
                       {new Date(task.deadline).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}
                       <strong>{task.deadline.slice(-2)}</strong>
                     </span>
                     <span className="task-title">
                       <strong>{task.title}</strong>
-                      <span>
-                        {admin ? task.employee?.name || "Unassigned" : formatDate(task.deadline)}
-                      </span>
+                      <span>{admin ? (task.employee?.name || "—") + " · " : ""}{formatDate(task.deadline)}</span>
                     </span>
                     <span className="task-tags">{badge(task.priority)}{badge(task.status)}</span>
                     <FiChevronRight aria-hidden="true" />
@@ -224,7 +222,7 @@ export default function Tasks({ admin, employees, tasks: rows, today, edit, titl
                     {items.map((r) => (
                       <article key={r._id}>
                         {badge(r.priority)}
-                        <button type="button" className="task-link" onClick={() => details(r)}>{r.title}</button>
+                        <button className="task-link" onClick={() => details(r)}>{r.title}</button>
                         <p className="line-clamp-3">{r.description}</p>
                         {admin && <p>{r.employee?.name}</p>}
                         <p>{deadline(r)}</p>
@@ -242,7 +240,7 @@ export default function Tasks({ admin, employees, tasks: rows, today, edit, titl
               rows={filtered}
               emptyText="No tasks assigned yet"
               columns={{
-                title: (r) => <button type="button" className="task-link" onClick={() => details(r)}>{r.title}</button>,
+                title: (r) => <button className="task-link" onClick={() => details(r)}>{r.title}</button>,
                 description: null,
                 ...(admin ? { employee: null } : {}),
                 deadline,

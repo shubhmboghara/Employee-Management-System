@@ -1,38 +1,30 @@
 .workflow {
   min-width: 0;
   overflow-wrap: anywhere;
-  padding: 12px 16px;
 }
 .workflow summary {
   display: flex;
   align-items: center;
   list-style: none;
   cursor: pointer;
-  gap: 11px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--accent);
+  gap: 14px;
+  font-weight: 650;
 }
 .workflow summary::-webkit-details-marker {
   display: none;
 }
 .workflow summary > svg:first-child {
-  background: var(--soft);
-  color: var(--muted);
-  border: 1px solid var(--line);
-  padding: 7px;
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
+  background: var(--tint);
+  color: var(--brand);
+  padding: 10px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
   flex: none;
 }
 .workflow summary > svg:last-child {
   margin-left: auto;
-  color: var(--muted);
-  width: 15px;
-  height: 15px;
   flex: none;
-  transition: transform 0.16s ease;
 }
 .workflow[open] summary > svg:last-child {
   transform: rotate(180deg);
@@ -41,44 +33,52 @@
   display: block;
   font-weight: 450;
   color: var(--muted);
-  font-size: 0.78rem;
-  margin-top: 1px;
+  font-size: 0.87rem;
+  margin-top: 3px;
 }
 .workflow-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  gap: 16px;
+  margin-top: 18px;
 }
 .workflow-body > label {
-  max-width: 380px;
+  max-width: 430px;
 }
 .workflow-body > .panel {
-  border: 1px solid var(--line);
+  border: none;
   box-shadow: none;
-}
-.workflow-body > .panel:not(.panel-table) {
   padding: 0;
-  border: 0;
 }
 .workflow-box {
   display: grid;
-  gap: 7px;
+  gap: 8px;
   justify-items: start;
   align-content: start;
-  padding: 14px;
-  border-radius: var(--radius-sm);
+  padding: 18px;
+  border-radius: 12px;
   background: var(--soft);
-  border: 1px solid var(--line);
 }
 .workflow-box progress {
   accent-color: var(--brand);
   width: 100%;
+}
+.workflow-line {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+dialog img.document-preview {
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.workflow-box progress {
   appearance: none;
-  border-radius: 999px;
-  height: 6px;
+  border-radius: 8px;
+  height: 7px;
   border: none;
   overflow: hidden;
   background: var(--line);
@@ -91,18 +91,4 @@
 }
 .workflow-box progress::-moz-progress-bar {
   background: var(--brand);
-}
-.workflow-line {
-  padding-block: 9px;
-  border-bottom: 1px solid var(--line);
-}
-.workflow-line:last-of-type {
-  border-bottom: 0;
-}
-dialog img.document-preview {
-  width: 100%;
-  height: auto;
-  max-height: 60vh;
-  object-fit: contain;
-  border-radius: var(--radius-xs);
 }

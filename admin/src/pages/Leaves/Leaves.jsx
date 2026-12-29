@@ -78,7 +78,7 @@ export default function Leaves(props) {
         <section className="panel leave-balance">
           <div className="row flex-wrap">
             <h2>Available leave</h2>
-            <button type="button" className="primary" onClick={() => applyLeave(props)}>+ Apply leave</button>
+            <button className="primary" onClick={() => applyLeave(props)}>+ Apply leave</button>
           </div>
           <div className="leave-days">
             {["Casual", "Sick", "Paid"].map(kind => {
@@ -95,7 +95,7 @@ export default function Leaves(props) {
         <h2>{admin ? "Leave requests" : "My requests"}</h2>
         <div className="status-tabs" role="group" aria-label="Leave status">
           {["All", "Pending", "Approved", "Rejected", "Cancelled"].map(status => (
-            <button type="button" key={status} aria-pressed={filter === status} onClick={() => setFilter(status)}>
+            <button key={status} aria-pressed={filter === status} onClick={() => setFilter(status)}>
               {status}<span>{status === "All" ? rows.length : rows.filter(r => r.status === status).length}</span>
             </button>
           ))}
@@ -105,27 +105,16 @@ export default function Leaves(props) {
         key={filter}
         rows={visible}
         emptyText={filter === "All" ? "No leave requests yet" : "No matching requests"}
-        searchKeys={["employee", "type", "status", "reason", "feedback"]}
-        sortValues={{ period: (r) => r.start }}
+        stickyActions={admin}
         columns={{
           ...(admin ? { employee: null } : {}),
           type: null,
-          period: (r) => (
-            <span className="whitespace-nowrap">
-              {formatDate(r.start)}
-              {r.end && r.end !== r.start ? " – " + formatDate(r.end) : ""}
-            </span>
-          ),
-          days: (r) => <span className="tabular-nums">{r.days}</span>,
+          start: (r) => <span className="whitespace-nowrap">{formatDate(r.start)}</span>,
+          end: (r) => <span className="whitespace-nowrap">{formatDate(r.end)}</span>,
+          days: null,
           status: (r) => badge(r.status),
-          reason: (r) => (
-            <div className="min-w-0">
-              <div>{r.reason || "—"}</div>
-              {r.feedback && (
-                <p className="text-[11.5px] mt-0.5">Note: {r.feedback}</p>
-              )}
-            </div>
-          ),
+          reason: null,
+          feedback: null,
         }}
         actions={(r) =>
           r.status === "Pending" ? (

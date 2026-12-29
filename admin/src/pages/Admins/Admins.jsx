@@ -24,61 +24,59 @@ export function PermissionPicker({ initial = [], action = "Save permissions", on
   }
   return (
     <form onSubmit={save} className="grid gap-4">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-xs font-medium text-[var(--muted)]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium opacity-70">
           {selected.length} of {ADMIN_PERMISSIONS.length} selected
         </span>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => setSelected([...ADMIN_PERMISSIONS])}
-            className="btn-outline text-xs"
+            className="btn-outline text-xs px-3 py-1"
           >
             Select all
           </button>
           <button
             type="button"
             onClick={() => setSelected([])}
-            className="btn-outline text-xs"
+            className="btn-outline text-xs px-3 py-1"
           >
             Clear all
           </button>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-[var(--line)]">
+      <div className="overflow-hidden rounded-xl border border-[var(--border)]">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
-            <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-xs uppercase tracking-wider text-[var(--muted)]">
+            <tr className="border-b border-[var(--border)] bg-[var(--bg)] text-xs uppercase tracking-wider opacity-70">
               <th className="px-4 py-2.5 font-semibold">Module / Permission</th>
               <th className="px-4 py-2.5 text-right font-semibold">Allow</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--line)]">
+          <tbody className="divide-y divide-[var(--border)]">
             {ADMIN_PERMISSIONS.map((key) => {
-              const checked = selected.includes(key)
-              const id = "perm-" + key
+              const checked = selected.includes(key);
               return (
-                <tr key={key} className="transition-colors hover:bg-[var(--soft)]">
-                  <td className="p-0 font-medium">
-                    <label
-                      htmlFor={id}
-                      className="flex w-full cursor-pointer items-center px-4 py-3 font-medium"
-                    >
-                      {PERMISSION_LABELS[key]}
-                    </label>
+                <tr
+                  key={key}
+                  onClick={() => toggle(key)}
+                  className="cursor-pointer transition-colors hover:bg-[var(--bg)]"
+                >
+                  <td className="px-4 py-2.5 font-medium">
+                    {PERMISSION_LABELS[key]}
                   </td>
                   <td className="px-4 py-2.5 text-right">
                     <input
-                      id={id}
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggle(key)}
-                      className="ml-auto h-4 w-4 cursor-pointer accent-[var(--brand)]"
+                      onClick={(e) => e.stopPropagation()}
+                      className="h-4 w-4 cursor-pointer accent-[var(--primary)]"
                     />
                   </td>
                 </tr>
-              )
+              );
             })}
           </tbody>
         </table>
@@ -101,18 +99,19 @@ export default function Admins({ admins = [], edit, run }) {
   }
   return (
     <>
-      <div className="context-strip">
-        <span className="flex items-center gap-2">
-          <FiShield aria-hidden="true" className="text-[var(--brand)]" />
-          <span>
-            To promote an active, verified employee, open <strong>Employees → Access → Make Admin</strong>.
-          </span>
-        </span>
-        <Link to="/employees">Open employees →</Link>
-      </div>
+      <section className="panel row flex-wrap">
+        <div className="flex items-center gap-4">
+          <FiShield className="size-11 shrink-0 rounded-xl bg-[var(--tint)] p-3 text-[var(--brand)]" />
+          <div>
+            <h2>Admin access</h2>
+            <p>Use Make Admin on an active, verified employee to grant access.</p>
+          </div>
+        </div>
+        <Link to="/employees">View employees →</Link>
+      </section>
       <div className="request-states" role="group" aria-label="Access level">
         {Object.entries(scopes).map(([label, list]) => (
-          <button type="button" key={label} aria-pressed={scope === label} onClick={() => select(label)}>
+          <button key={label} aria-pressed={scope === label} onClick={() => select(label)}>
             {label}<strong>{list.length}</strong>
           </button>
         ))}
@@ -120,6 +119,7 @@ export default function Admins({ admins = [], edit, run }) {
       <Table
         key={scope}
         emptyText="No admins with this access level"
+        stickyActions
         searchKeys={["name", "email", "roleLabel", "permLabel", "status"]}
         rows={scopes[scope].map((a) => ({
           ...a,
@@ -151,7 +151,7 @@ export default function Admins({ admins = [], edit, run }) {
         }}
         actions={(row) =>
           row.isSuperAdmin ? (
-            <span className="text-xs text-[var(--muted)] pr-1">Protected</span>
+            <p>Protected</p>
           ) : (
             <>
               <button
@@ -177,23 +177,20 @@ export default function Admins({ admins = [], edit, run }) {
                 Permissions
               </button>
               {row.employeeId && (
-                <>
-                  <span className="record-actions-sep" aria-hidden="true" />
-                  <button
-                    type="button"
-                    className="btn-danger"
-                    onClick={() =>
-                      edit({
-                        title: "Revoke admin access for " + row.name + "?",
-                        action: "Revoke Admin",
-                        message: row.name + " returned to Employee",
-                        submit: () => demoteAdmin(row._id),
-                      })
-                    }
-                  >
-                    Revoke
-                  </button>
-                </>
+                <button
+                  type="button"
+                  className="btn-danger"
+                  onClick={() =>
+                    edit({
+                      title: "Revoke admin access for " + row.name + "?",
+                      action: "Revoke Admin",
+                      message: row.name + " returned to Employee",
+                      submit: () => demoteAdmin(row._id),
+                    })
+                  }
+                >
+                  Revoke Admin
+                </button>
               )}
             </>
           )

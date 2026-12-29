@@ -1,6 +1,6 @@
 import { employees as staffApi } from "../../api/employeeApi"
 import { can } from "../../utils/rbac"
-import { useState, useId } from "react"
+import { useState } from "react"
 import { FiChevronDown, FiClock, FiFileText, FiUsers, FiCreditCard } from "react-icons/fi"
 import { documents, previewFile, saveContact, reviews, drafts } from "../../api/workflowApi"
 import Table, { badge, formatDate, formatDateTime, formatMonth, inr } from "../Table/Table"
@@ -48,12 +48,11 @@ function History({ rows, admin }) {
 function Upload({ run, today, category }) {
   const [busy, setBusy] = useState(false)
   const [error, fail] = useState("")
-  const helpId = useId()
   async function upload(event) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const file = data.get("document")
-    if (!file || !["image/jpeg", "image/png"].includes(file.type) || file.size > 2097152)
+    if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 2097152)
       return fail("Choose a JPEG or PNG up to 2 MB")
     setBusy(true)
     try {
@@ -66,19 +65,19 @@ function Upload({ run, today, category }) {
   }
   return (
     <form className="grid gap-4" onSubmit={upload}>
-      <p id={helpId}>JPEG or PNG · Up to 2 MB. A new upload replaces this document and needs verification.</p>
+      <p>JPEG or PNG · Up to 2 MB. A new upload replaces this document and needs verification.</p>
       <input type="hidden" name="category" value={category} />
       <label>
         Document image
-        <input type="file" name="document" required accept="image/jpeg,image/png" aria-describedby={helpId} />
+        <input type="file" name="document" required accept="image/jpeg,image/png" />
       </label>
       <label>
         Expiry date (optional)
         <input type="date" name="expiry" min={today} />
       </label>
       {error && <p role="alert">{error}</p>}
-      <button type="submit" className="primary relative" disabled={busy} aria-busy={busy}>
-        Submit document{busy && <span aria-hidden="true" className="action-progress" />}
+      <button className="primary relative" disabled={busy} aria-busy={busy}>
+        Submit document{busy && <span className="action-progress" />}
       </button>
     </form>
   )
@@ -136,17 +135,17 @@ function People({
         title: file.category + " · " + person.name,
         content: (
           <div className="grid gap-4">
-            <img alt={file.category + " document preview"} src={src} className="document-preview" />
+            <img alt={file.category} src={src} className="document-preview" />
             <div className="flex gap-2 flex-wrap">
               <a className="btn-outline" href={src} download={file.category + ".jpg"}>
                 Download
               </a>
               {admin && user._id !== person._id && file.status === "Pending" && (
                 <>
-                  <button type="button" className="primary" onClick={() => decide("Verified")}>
+                  <button className="primary" onClick={() => decide("Verified")}>
                     Verify
                   </button>
-                  <button type="button" className="btn-danger" onClick={() => decide("Rejected")}>
+                  <button className="btn-danger" onClick={() => decide("Rejected")}>
                     Reject
                   </button>
                 </>
@@ -187,7 +186,7 @@ function People({
           {files
             .filter((f) => pending.includes(f) || expiring.includes(f))
             .map((f) => (
-              <button type="button" key={f._id} className="btn-outline" onClick={() => select(f.employee)}>
+              <button key={f._id} className="btn-outline" onClick={() => select(f.employee)}>
                 {people.find((row) => row._id === f.employee)?.name} · {f.category} ·{" "}
                 {expiring.includes(f) ? "Check expiry" : "Pending"}
               </button>
@@ -206,8 +205,7 @@ function People({
           <progress value={percent} max="100" aria-label="Onboarding progress" />
           {checks.map(([name, done]) => (
             <div key={name}>
-              <span aria-hidden="true">{done ? "✓ " : "○ "}</span>
-              <span className="sr-only">{done ? "Completed: " : "Incomplete: "}</span>
+              {done ? "✓ " : "○ "}
               {name}
             </div>
           ))}
@@ -225,7 +223,7 @@ function People({
             <p>Not provided</p>
           )}
           {!admin && (
-            <button type="button"
+            <button
               className="btn-outline"
               onClick={() =>
                 edit({
@@ -262,13 +260,12 @@ function People({
             </div>
             <div className="flex gap-2">
               {file && (
-                <button type="button" className="btn-outline" onClick={() => preview(file)}>
+                <button className="btn-outline" onClick={() => preview(file)}>
                   Preview
                 </button>
               )}
               {!admin && (
                 <button
-                  type="button"
                   className="btn-outline"
                   onClick={() =>
                     edit({
@@ -319,13 +316,12 @@ function Requests({ admin, user, reviews: all, kind, edit, leaves, today }) {
         rows.filter((r) => r.status === "Pending").length +
         " pending · " +
         rows.length +
-        (rows.length === 1 ? " request" : " requests")
+        " requests"
       }
     >
       {!admin &&
         (attendance || options.length ? (
           <button
-            type="button"
             className="btn-outline justify-self-start"
             onClick={() =>
               edit({
@@ -386,10 +382,10 @@ function Requests({ admin, user, reviews: all, kind, edit, leaves, today }) {
                 r.status === "Pending" &&
                 idOf(r) !== user._id && (
                   <>
-                    <button type="button" className="btn-success" onClick={() => decide(r, "Approved")}>
+                    <button className="btn-success" onClick={() => decide(r, "Approved")}>
                       Approve
                     </button>
-                    <button type="button" className="btn-danger" onClick={() => decide(r, "Rejected")}>
+                    <button className="btn-danger" onClick={() => decide(r, "Rejected")}>
                       Reject
                     </button>
                   </>
@@ -585,11 +581,11 @@ function Payroll({ employees, drafts: pending = [], salary, history, today, edit
         actions={(r) => (
           <>
             {(user.isSuperAdmin || r.preparedBy !== user._id) && (
-              <button type="button" className="btn-success" onClick={() => decide(r, "Approve")}>
+              <button className="btn-success" onClick={() => decide(r, "Approve")}>
                 Approve
               </button>
             )}
-            <button type="button" className="btn-danger" onClick={() => decide(r, "Discard")}>
+            <button className="btn-danger" onClick={() => decide(r, "Discard")}>
               Discard
             </button>
           </>

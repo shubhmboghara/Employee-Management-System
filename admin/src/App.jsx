@@ -20,7 +20,6 @@ import {
   FiBarChart2,
   FiSettings,
   FiShield,
-  FiX,
 } from "react-icons/fi"
 import Sidebar from "./components/Sidebar/Sidebar"
 import Navbar from "./components/Navbar/Navbar"
@@ -61,8 +60,6 @@ export default function App() {
   const loadSeq = useRef(0)
   const modalSeq = useRef(0)
   const lastAccess = useRef(null)
-  const mainRef = useRef(null)
-  const prevPath = useRef(pathname)
   const notify = (text) => setToast((prev) => ({ id: prev.id + 1, text: String(text || "") }))
   const edit = (next) => setModal(next ? { ...next, _key: ++modalSeq.current } : null)
   async function load(preloadDashboard = false) {
@@ -119,18 +116,10 @@ export default function App() {
     }
   }, [state, pathname])
   useEffect(() => {
-    if (state !== "ready") return
-    if (prevPath.current !== pathname) {
-      prevPath.current = pathname
-      if (!open && !modal) mainRef.current?.focus({ preventScroll: true })
-    }
-  }, [state, pathname, open, modal])
-  useEffect(() => {
     if (!toast.text) return
-    const duration = toast.text.length > 50 ? 5500 : 3500
     const t = setTimeout(
       () => setToast((prev) => (prev.id === toast.id ? { id: prev.id, text: "" } : prev)),
-      duration,
+      3500,
     )
     return () => clearTimeout(t)
   }, [toast.id, toast.text])
@@ -141,7 +130,7 @@ export default function App() {
   if (state === "error")
     return (
       <main className="signin">
-        <button type="button" className="primary" onClick={() => location.reload()}>
+        <button className="primary" onClick={() => location.reload()}>
           Admin console unavailable · Retry
         </button>
       </main>
@@ -213,7 +202,6 @@ export default function App() {
           toggle={() => (innerWidth >= 1024 ? collapse(!compact) : show(!open))}
         />
         <motion.main
-          ref={mainRef}
           id="workspace-content"
           tabIndex={-1}
           key={pathname}
@@ -239,13 +227,11 @@ export default function App() {
                   path={path}
                   element={
                     <>
-                      {!["/employees", "/salary", "/attendance", "/leaves", "/settings"].includes(path) && (
+                      {!["/employees", "/salary", "/attendance", "/settings"].includes(path) && (
                         <Workflow key={path} {...props} section={path.slice(1)} />
                       )}
                       <Page {...props} title={name} section={path.slice(1)} />
-                      {["/attendance", "/leaves", "/settings"].includes(path) && (
-                        <Workflow {...props} section={path.slice(1)} />
-                      )}
+                      {["/attendance", "/settings"].includes(path) && <Workflow {...props} section={path.slice(1)} />}
                     </>
                   }
                 />
@@ -268,15 +254,8 @@ export default function App() {
         </Modal>
       )}
       {toast.text && (
-        <div className="toast" role="status" aria-live="polite">
-          <span>{toast.text}</span>
-          <button
-            type="button"
-            aria-label="Dismiss notification"
-            onClick={() => setToast((prev) => ({ id: prev.id, text: "" }))}
-          >
-            <FiX aria-hidden="true" />
-          </button>
+        <div className="toast" role="status">
+          {toast.text}
         </div>
       )}
     </div>
