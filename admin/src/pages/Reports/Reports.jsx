@@ -25,7 +25,7 @@ export default function Reports(props) {
     let active = true
     getReports()
       .then((fresh) => {
-        if (active) set(fresh)
+        if (active && Array.isArray(fresh?.employees)) set(fresh)
       })
       .catch((e) => props.notify(e.message))
     return () => {
@@ -44,7 +44,7 @@ export default function Reports(props) {
   const validRange = Boolean(from && to && from <= to)
   const valid =
     validRange && (type !== "attendance" || Date.parse(to) - Date.parse(from) < 366 * 86400000)
-  const visibleEmployees = data.employees.filter((e) => !dept || e.department?._id === dept)
+  const visibleEmployees = (data.employees || []).filter((e) => !dept || e.department?._id === dept)
   const rows = valid ? reportRows(data, type, from, to, dept, id, query) : []
   const noteMap = {
     employees: "Filtered by joining date",
@@ -107,20 +107,20 @@ export default function Reports(props) {
           Search
           <input
             value={query}
-            placeholder="Search name, ID, team…"
+            placeholder="Search…"
             onChange={(e) => search(e.target.value)}
           />
         </label>
-        <div className="flex items-center gap-2">
-          <button disabled={!rows.length} className="primary" onClick={() => exportCsv(type, rows)}>
+        <div className="flex items-center gap-2 ml-auto max-[720px]:ml-0">
+          <button type="button" disabled={!rows.length} className="primary" onClick={() => exportCsv(type, rows)}>
             Export CSV
           </button>
-          <button disabled={!rows.length} onClick={() => window.print()}>
+          <button type="button" disabled={!rows.length} className="btn-outline" onClick={() => window.print()}>
             Print
           </button>
         </div>
       </div>
-      <section className="panel report-panel overflow-auto">
+      <section className="panel panel-table report-panel">
         <div className="print-summary">
           <div className="print-brand"><strong>EMS</strong>Internal report</div>
           <div className="print-title">
@@ -135,44 +135,53 @@ export default function Reports(props) {
             type === "salary" && "Amounts in INR",
           ].filter(Boolean).join("  ·  ")}</div>
         </div>
-        <h2>
-          {label(type)} · {formatDate(from)} – {formatDate(to)}
-        </h2>
-        <p>{noteMap[type] || ""}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[var(--line)]">
+          <div>
+            <h2>
+              {label(type)} · {formatDate(from)} – {formatDate(to)}
+            </h2>
+            <p className="text-[12px] mt-0.5">{noteMap[type] || ""}</p>
+          </div>
+          <span className="text-xs font-medium text-[var(--muted)] tabular-nums">
+            {rows.length.toLocaleString("en-IN")} {rows.length === 1 ? "record" : "records"}
+          </span>
+        </div>
         {rows.length ? (
-          <table className="record-table">
-            <thead>
-              <tr>
-                {Object.keys(rows[0]).map((k) => (
-                  <th key={k} data-column={k}>{k === "employeeId" ? "Employee ID" : label(k)}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={i}>
-                  {Object.entries(r).map(([k, v], j) => (
-                    <td
-                      key={j}
-                      data-label={label(k)}
-                      data-column={k}
-                      className={k === "title" ? "min-w-48 whitespace-normal" : "whitespace-nowrap"}
-                    >
-                      {["date", "joiningDate", "start", "end", "deadline"].includes(k)
-                        ? formatDate(v)
-                        : k === "month"
-                          ? formatMonth(v)
-                          : ["net", "gross", "deductions"].includes(k)
-                            ? v.toLocaleString("en-IN")
-                            : v}
-                    </td>
+          <div className="overflow-auto">
+            <table className="record-table">
+              <thead>
+                <tr>
+                  {Object.keys(rows[0]).map((k) => (
+                    <th key={k} data-column={k}>{k === "employeeId" ? "Employee ID" : label(k)}</th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i}>
+                    {Object.entries(r).map(([k, v], j) => (
+                      <td
+                        key={j}
+                        data-label={label(k)}
+                        data-column={k}
+                        className={k === "title" ? "min-w-48 whitespace-normal" : "whitespace-nowrap"}
+                      >
+                        {["date", "joiningDate", "start", "end", "deadline"].includes(k)
+                          ? formatDate(v)
+                          : k === "month"
+                            ? formatMonth(v)
+                            : ["net", "gross", "deductions"].includes(k)
+                              ? v.toLocaleString("en-IN")
+                              : v}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <p>
+          <p className="record-empty m-4" role={!validRange || !valid ? "alert" : "status"}>
             {!validRange
               ? "Check dates. End date must be on or after start date."
               : !valid

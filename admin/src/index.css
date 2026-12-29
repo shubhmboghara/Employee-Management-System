@@ -3,13 +3,15 @@
 @import "./layout.css";
 
 @layer base {
-  * {
+  html {
     scroll-behavior: smooth;
+    scroll-padding-top: 72px;
   }
   body {
-    @apply bg-white text-[#191d31] antialiased;
+    @apply bg-white text-[#111827] antialiased;
     color-scheme: light;
     overflow-x: hidden;
+    accent-color: var(--brand);
   }
 }
 
@@ -24,32 +26,26 @@
 
   .interactive-card {
     transition:
-      transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
-      box-shadow 0.28s ease,
-      border-color 0.28s ease;
-  }
-  .interactive-card:hover {
-    transform: translateY(-2px);
+      background-color 0.16s ease,
+      border-color 0.16s ease,
+      color 0.16s ease;
   }
 
   .hover-lift {
     transition:
-      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
-      box-shadow 0.2s ease;
-  }
-  .hover-lift:hover {
-    transform: translateY(-2px) scale(1.01);
+      background-color 0.16s ease,
+      border-color 0.16s ease,
+      transform 0.14s ease;
   }
   .hover-lift:active {
-    transform: translateY(0) scale(0.98);
+    transform: translateY(1px);
   }
 }
+
 #nprogress .bar {
   background: var(--brand);
+  height: 2px;
 }
 #nprogress .peg {
   box-shadow: none;
-}
-body {
-  accent-color: var(--brand);
 }

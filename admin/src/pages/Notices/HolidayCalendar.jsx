@@ -28,8 +28,8 @@ export default function HolidayCalendar({ holidays, today, settings, selected, s
         <div className="month-controls">
           <h2 aria-live="polite">{display(first, { month: "long", year: "numeric" })}</h2>
           <button type="button" className="btn-outline" onClick={() => select(today)}>Today</button>
-          <button type="button" aria-label="Previous month" onClick={() => move(-1)}><FiChevronLeft /></button>
-          <button type="button" aria-label="Next month" onClick={() => move(1)}><FiChevronRight /></button>
+          <button type="button" aria-label="Previous month" onClick={() => move(-1)}><FiChevronLeft aria-hidden="true" /></button>
+          <button type="button" aria-label="Next month" onClick={() => move(1)}><FiChevronRight aria-hidden="true" /></button>
         </div>
         <div className="month-grid">
           {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <b key={day}>{day}</b>)}
@@ -62,7 +62,7 @@ export default function HolidayCalendar({ holidays, today, settings, selected, s
       </section>
       <div className="holiday-side">
         <section className="panel">
-          <p className="date-caption"><FiCalendar /> {fullDate(selected)}</p>
+          <p className="date-caption"><FiCalendar aria-hidden="true" /> {fullDate(selected)}</p>
           <h2 aria-live="polite">{current?.title || (off(selected) ? "Weekly off" : "Working day")}</h2>
           {current && <p>Company holiday{off(selected) ? " · Weekly off" : ""}</p>}
           {open && selected >= today && (
@@ -86,7 +86,7 @@ export default function HolidayCalendar({ holidays, today, settings, selected, s
                   <strong>{row.date.slice(-2)}</strong>
                 </span>
                 <span>{row.title}<small>{display(row.date, { weekday: "long" })} · {row.date.slice(0, 4)}</small></span>
-                <FiChevronRight />
+                <FiChevronRight aria-hidden="true" />
               </button>
             ))}
           </div>

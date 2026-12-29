@@ -79,25 +79,32 @@ function Dashboard({ admin }) {
       </div>
       {admin ? <>
         <div className="metrics">
-          {repeat(4, i => <Panel key={i}><Block size="h-8 w-1/4" /><Block size="w-3/4" /></Panel>)}
+          {repeat(4, i => (
+            <div key={i} className="metric space-y-2">
+              <Block size="h-3 w-1/2" />
+              <Block size="h-7 w-1/3" />
+              <Block size="h-3 w-3/4" />
+            </div>
+          ))}
         </div>
-        <Panel>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {repeat(3, i => <Block key={i} size="h-11" />)}
+        <section className="panel priorities space-y-3">
+          <Block size="h-3 w-36" />
+          <div className="flex flex-wrap gap-2">
+            {repeat(4, i => <Block key={i} size="h-8 w-36" />)}
           </div>
-          <Block size="w-1/3" />
-        </Panel>
+        </section>
         <div className="charts">
           <Panel>
-            <div className="flex items-end justify-around gap-3 h-52">
+            <div className="flex items-end justify-around gap-3 h-48">
               {[55, 80, 42, 94, 65, 75, 48].map(height => (
-                <span key={height} className="skeleton w-8" style={{ height: height + "%" }} />
+                <span key={height} className="skeleton w-7" style={{ height: height + "%" }} />
               ))}
             </div>
           </Panel>
           <Ring />
         </div>
         <div className="charts"><Panel /><Panel /></div>
+        <div className="dash-feed"><Panel /><Panel /><Panel /></div>
       </> : <>
         <div className="grid gap-4 min-[700px]:grid-cols-2">
           <Panel><Block size="h-8 w-1/3" /><Block size="w-3/4" /></Panel>

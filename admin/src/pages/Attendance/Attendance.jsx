@@ -43,6 +43,7 @@ export function Punch(props) {
         )}
       </div>
       <button
+        type="button"
         className="primary"
         disabled={busy || (entry ? !entry.checkIn || !!entry.checkOut : !!closure)}
         onClick={() => {
@@ -62,8 +63,8 @@ export function Punch(props) {
   )
 }
 const colors = {
-  Present: "#16876a", Late: "#ce770b", Absent: "#db425e", "Half Day": "#3576c5",
-  "On Leave": "#7660d7", Holiday: "#0b91a5", "Weekly Off": "#929aab", "Not Checked In": "#52566a",
+  Present: "#117a5f", Late: "#b8620a", Absent: "#c4314c", "Half Day": "#3570c4",
+  "On Leave": "#6253da", Holiday: "#0b7f91", "Weekly Off": "#6f788c", "Not Checked In": "#52566a",
 }
 
 function Marker({ status }) {
@@ -148,77 +149,101 @@ export default function Attendance(props) {
   }
   return (
     <>
-      <div className="team-filters">
-        <select aria-label="Department" value={dept} onChange={e => filter(e.target.value)}>
-          <option value="">All departments</option>
-          {departments.map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
-        </select>
-        <button className="primary" onClick={() => correct()}>Correct attendance</button>
-      </div>
       <section className="panel attendance-month">
         {focus ? (
           <div className="row flex-wrap mb-4">
             <h2>{focus} · {focused.length}</h2>
-            <button className="btn-outline" onClick={() => setFocus(null)}>Show full month</button>
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="Department" className="w-auto" value={dept} onChange={e => filter(e.target.value)}>
+                <option value="">All departments</option>
+                {departments.map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
+              </select>
+              <button type="button" className="btn-outline" onClick={() => setFocus(null)}>Show full month</button>
+              <button type="button" className="primary" onClick={() => correct()}>Correct attendance</button>
+            </div>
           </div>
-        ) : <div className="month-bar">
-          <div className="month-nav">
-            <button aria-label="Previous month" onClick={() => step(-1)}><FiChevronLeft /></button>
-            <input type="month" aria-label="Month" value={month} onChange={e => changeMonth(e.target.value)} />
-            <button aria-label="Next month" onClick={() => step(1)}><FiChevronRight /></button>
+        ) : (
+          <div className="month-bar">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="month-nav">
+                <button type="button" aria-label="Previous month" onClick={() => step(-1)}><FiChevronLeft aria-hidden="true" /></button>
+                <input type="month" aria-label="Month" value={month} onChange={e => changeMonth(e.target.value)} />
+                <button type="button" aria-label="Next month" onClick={() => step(1)}><FiChevronRight aria-hidden="true" /></button>
+              </div>
+              <select aria-label="Department" className="w-auto min-h-[34px] py-1 text-[13px]" value={dept} onChange={e => filter(e.target.value)}>
+                <option value="">All departments</option>
+                {departments.map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
+              </select>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="view-switch" role="group" aria-label="Attendance view">
+                <button type="button" aria-pressed={!list} onClick={() => setList(false)}><FiCalendar aria-hidden="true" />Calendar</button>
+                <button type="button" aria-pressed={list} onClick={() => { limitDay(false); setList(true) }}><FiList aria-hidden="true" />List</button>
+              </div>
+              <button type="button" className="primary" onClick={() => correct()}>Correct attendance</button>
+            </div>
           </div>
-          <div className="view-switch" role="group" aria-label="Attendance view">
-            <button aria-pressed={!list} onClick={() => setList(false)}><FiCalendar />Calendar</button>
-            <button aria-pressed={list} onClick={() => { limitDay(false); setList(true) }}><FiList />List</button>
-          </div>
-        </div>}
+        )}
         {list ? (
           <>
-            {!focus && <div className="team-filters mb-4">
+            {!focus && <div className="team-filters mb-3">
               <input aria-label="Date" type="date" value={dayOnly ? date : ""}
                 onChange={e => e.target.value ? choose(e.target.value) : limitDay(false)} />
-              {dayOnly && <button className="btn-outline" onClick={() => limitDay(false)}>Full month</button>}
+              {dayOnly && <button type="button" className="btn-outline" onClick={() => limitDay(false)}>Full month</button>}
             </div>}
             <Table key={[focus, month, dept, dayOnly ? date : ""].join("/")}
               rows={focus ? focused : dayOnly ? selected : records} emptyText="No records for this selection"
               columns={{
-                date: r => formatDate(r.date), employee: r => person(r.employee),
-                status: r => badge(r.status), checkIn: r => time(r.checkIn),
-                checkOut: r => time(r.checkOut), hours: duration, reason: null,
+                date: r => <span className="whitespace-nowrap">{formatDate(r.date)}</span>,
+                employee: r => person(r.employee),
+                status: r => badge(r.status),
+                checkIn: r => <span className="whitespace-nowrap tabular-nums">{time(r.checkIn)}</span>,
+                checkOut: r => <span className="whitespace-nowrap tabular-nums">{time(r.checkOut)}</span>,
+                hours: r => <span className="whitespace-nowrap tabular-nums">{duration(r)}</span>,
+                reason: null,
               }}
               sortValues={{ hours: r => Number(hours(r)) || 0 }}
               actions={row => row.date <= today && !row.leave && (
-                <button className="btn-outline" onClick={() => correct(row)}>Correct</button>
+                <button type="button" className="btn-outline" onClick={() => correct(row)}>Correct</button>
               )}
             />
           </>
         ) : (
           <div className="month-body">
-            <div className="day-grid" role="group" aria-label={formatMonth(month)}>
-              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => <span key={d}>{d}</span>)}
-              {Array.from({ length: total }, (_, i) => {
-                const day = month + "-" + String(i + 1).padStart(2, "0")
-                const summary = byDate.get(day) || {}
-                const labels = Object.keys(colors).filter(label => summary[label])
-                const description = labels.map(label => label + " " + summary[label]).join(", ")
-                return (
-                  <button key={day} style={i === 0 ? { gridColumnStart: first.getUTCDay() + 1 } : undefined}
-                    aria-label={formatDate(day) + " " + description} title={description}
-                    aria-current={day === today ? "date" : undefined}
-                    aria-pressed={day === date} onClick={() => choose(day)}>
-                    {i + 1}
-                    <span className="day-mix" aria-hidden="true">
-                      {labels.map(label => <span key={label} style={{ flex: summary[label], background: colors[label] }} />)}
-                    </span>
-                  </button>
-                )
-              })}
+            <div className="min-w-0">
+              <div className="day-grid" role="group" aria-label={formatMonth(month)}>
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => <span key={d}>{d}</span>)}
+                {Array.from({ length: total }, (_, i) => {
+                  const day = month + "-" + String(i + 1).padStart(2, "0")
+                  const summary = byDate.get(day) || {}
+                  const labels = Object.keys(colors).filter(label => summary[label])
+                  const description = labels.map(label => label + " " + summary[label]).join(", ")
+                  return (
+                    <button type="button" key={day} style={i === 0 ? { gridColumnStart: first.getUTCDay() + 1 } : undefined}
+                      aria-label={formatDate(day) + " " + description} title={description}
+                      aria-current={day === today ? "date" : undefined}
+                      aria-pressed={day === date} onClick={() => choose(day)}>
+                      {i + 1}
+                      <span className="day-mix" aria-hidden="true">
+                        {labels.map(label => <span key={label} style={{ flex: summary[label], background: colors[label] }} />)}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="cal-legend" aria-label="Status color legend">
+                {Object.keys(colors).map((label) => (
+                  <span key={label}>
+                    <Marker status={label} />{label}
+                  </span>
+                ))}
+              </div>
             </div>
             <div className="day-info">
               <div aria-live="polite">
                 <div className="row">
                   <h2>{formatDate(date)}</h2>
-                  {date !== today && <button onClick={() => choose(today)}>Today</button>}
+                  {date !== today && <button type="button" onClick={() => choose(today)}>Today</button>}
                 </div>
                 <p>{selected.length} {selected.length === 1 ? "employee" : "employees"}{note && " · " + note}</p>
               </div>
@@ -229,8 +254,8 @@ export default function Attendance(props) {
                 </div>
               ))}
               {selected.length ? (
-                <button className="btn-outline day-records" onClick={() => { limitDay(true); setList(true) }}>
-                  View daily records <FiChevronRight />
+                <button type="button" className="btn-outline day-records" onClick={() => { limitDay(true); setList(true) }}>
+                  View daily records <FiChevronRight aria-hidden="true" />
                 </button>
               ) : <p>No records for this date</p>}
             </div>

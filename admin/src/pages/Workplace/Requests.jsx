@@ -50,7 +50,7 @@ export default function Requests({ requests: rows = [], admin, edit, today, user
         ) : (
           <div className="mt-2 grid w-full max-w-md gap-2 sm:grid-cols-2">
             {types.map(kind => (
-              <button key={kind} className="btn-outline" onClick={() => create(kind)}>{kind}</button>
+              <button type="button" key={kind} className="btn-outline" onClick={() => create(kind)}>{kind}</button>
             ))}
           </div>
         )}
@@ -61,26 +61,56 @@ export default function Requests({ requests: rows = [], admin, edit, today, user
     <>
       <div className="row flex-wrap">
         <p>Track approvals here. Attendance and profile changes are handled separately.</p>
-        {!admin && <button className="primary" onClick={() => create()}>+ New request</button>}
+        {!admin && <button type="button" className="primary" onClick={() => create()}>+ New request</button>}
       </div>
       <div className="request-states" role="group" aria-label="Request status">
         {["All", "Pending", "Approved", "Rejected", "Cancelled"].map(status => (
-          <button key={status} aria-pressed={filter === status} onClick={() => select(status)}>
+          <button type="button" key={status} aria-pressed={filter === status} onClick={() => select(status)}>
             {status}<strong>{status === "All" ? rows.length : rows.filter(r => r.status === status).length}</strong>
           </button>
         ))}
       </div>
-      <Table key={filter} rows={visible} emptyText={filter === "All" ? "No requests yet" : "No " + filter.toLowerCase() + " requests"} columns={{
-        ...(admin ? { employee: row => person(row.employee) } : {}),
-        kind: null, date: row => formatDate(row.date), reason: null,
-        status: row => badge(row.status), reviewer: null, response: null,
-      }} actions={row => row.status === "Pending" && (admin
-        ? row.employee?._id !== user._id && <>
-            <button className="btn-success" onClick={() => decide(row, "Approved")}>Approve</button>
-            <button className="btn-danger" onClick={() => decide(row, "Rejected")}>Reject</button>
-          </>
-        : <button className="btn-outline" onClick={() => decide(row, "Cancelled")}>Cancel request</button>
-      )} />
+      <Table
+        key={filter}
+        rows={visible}
+        searchKeys={["employee", "kind", "reason", "status", "reviewer", "response"]}
+        emptyText={filter === "All" ? "No requests yet" : "No " + filter.toLowerCase() + " requests"}
+        columns={{
+          ...(admin ? { employee: (row) => person(row.employee) } : {}),
+          kind: (row) => <span className="whitespace-nowrap">{row.kind}</span>,
+          date: (row) => <span className="whitespace-nowrap">{formatDate(row.date)}</span>,
+          reason: null,
+          status: (row) => badge(row.status),
+          decision: (row) =>
+            row.reviewer || row.response ? (
+              <div className="min-w-0">
+                {row.response && <div>{row.response}</div>}
+                {row.reviewer && <p className="text-[11.5px] mt-0.5">{row.reviewer}</p>}
+              </div>
+            ) : (
+              "—"
+            ),
+        }}
+        actions={(row) =>
+          row.status === "Pending" &&
+          (admin
+            ? row.employee?._id !== user._id && (
+                <>
+                  <button type="button" className="btn-success" onClick={() => decide(row, "Approved")}>
+                    Approve
+                  </button>
+                  <button type="button" className="btn-danger" onClick={() => decide(row, "Rejected")}>
+                    Reject
+                  </button>
+                </>
+              )
+            : (
+              <button type="button" className="btn-outline" onClick={() => decide(row, "Cancelled")}>
+                Cancel request
+              </button>
+            ))
+        }
+      />
     </>
   )
 }

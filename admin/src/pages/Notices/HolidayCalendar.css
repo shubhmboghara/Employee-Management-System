@@ -1,13 +1,13 @@
 .holiday-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 30%);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 29%);
+  gap: 16px;
   align-items: start;
 }
 .holiday-side {
   display: grid;
   min-width: 0;
-  gap: 16px;
+  gap: 14px;
   overflow-wrap: anywhere;
 }
 .month-controls, .month-key, .date-caption {
@@ -15,98 +15,106 @@
   align-items: center;
   gap: 6px;
 }
-.month-controls h2 { margin-right: auto; font-size: 1.25rem; }
-.month-controls button { padding: 7px 10px; }
+.month-controls h2 { margin-right: auto; font-size: 1.05rem; font-weight: 650; }
+.month-controls button { padding: 5px 9px; min-height: 32px; }
 .month-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
-  margin-block: 20px 16px;
+  margin-block: 14px 12px;
 }
 .month-grid > * { background: var(--card); }
 .month-grid > b {
   text-align: center;
-  font-size: .8rem;
-  padding: 10px 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 7px 0;
   color: var(--muted);
+  background: var(--soft);
 }
 .month-grid > button {
   display: block;
   text-align: left;
-  padding: 10px 7px;
-  height: clamp(78px, 6.5vw, 104px);
+  padding: 6px;
+  height: clamp(58px, 5vw, 72px);
   border-radius: 0;
   position: relative;
 }
 .month-grid button span {
   position: absolute;
-  top: 7px;
-  left: 7px;
+  top: 5px;
+  left: 5px;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
 }
-.month-grid .weekly-off, .month-grid > span { background: var(--soft); color: var(--muted); }
+.month-grid .weekly-off, .month-grid > span { background: #fafafa; color: var(--muted); }
 .month-grid .holiday-date { background: var(--tint); color: var(--brand); }
-.holiday-layout small { text-transform: none; letter-spacing: normal; font-size: .79rem; }
+.holiday-layout small { text-transform: none; letter-spacing: normal; font-size: 0.72rem; }
 .month-grid small {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  line-height: 1.3;
-  margin: 28px 0 0;
+  line-height: 1.2;
+  margin: 24px 0 0;
   color: var(--brand);
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.month-grid button[aria-current] span { background: var(--accent); color: white; }
-.month-grid button:hover { background: #efeffa; }
+.month-grid button[aria-current] span { background: var(--accent); color: #fff; font-weight: 650; }
+.month-grid button:hover { background: #f3f2fc; }
 .month-grid button[aria-pressed=true], .month-grid button:focus-visible {
   box-shadow: inset 0 0 0 2px var(--brand);
-  border-radius: 6px;
-  outline-offset: -4px;
+  outline-offset: -3px;
 }
-.month-key { flex-wrap: wrap; gap: 8px 16px; font-size: .8rem; color: var(--muted); }
+.month-key { flex-wrap: wrap; gap: 8px 14px; font-size: 0.75rem; color: var(--muted); }
 .month-key span::before {
   content: "";
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 6px;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
   background: var(--brand);
   border-radius: 50%;
 }
-.month-key span:nth-child(2)::before { background: #cbd0da; }
+.month-key span:nth-child(2)::before { background: #8b92a2; }
 .month-key span:last-child::before { background: var(--accent); }
-.date-caption { color: var(--brand); margin-bottom: 10px; font-weight: 600; }
-.holiday-agenda { max-height: 345px; overflow: auto; margin-top: 12px; }
+.date-caption { color: var(--brand); margin-bottom: 6px; font-size: 0.8rem; font-weight: 580; }
+.holiday-agenda { max-height: 300px; overflow: auto; margin-top: 8px; }
 .holiday-agenda button {
   display: grid;
-  grid-template-columns: 46px 1fr auto;
+  grid-template-columns: 42px 1fr auto;
   width: 100%;
   text-align: left;
-  padding: 10px 6px;
-  gap: 12px;
+  padding: 8px 6px;
+  gap: 10px;
+  border-radius: 7px;
 }
 .holiday-agenda button[aria-pressed=true] { background: var(--soft); }
-.holiday-agenda small { display: block; color: var(--muted); font-weight: 400; margin: 3px 0 0; }
-.holiday-agenda svg { color: var(--muted); width: 15px; }
+.holiday-agenda small { display: block; color: var(--muted); font-weight: 400; margin: 2px 0 0; }
+.holiday-agenda svg { color: var(--muted); width: 14px; height: 14px; }
 .date-tile {
   text-align: center;
   color: var(--brand);
   background: var(--tint);
-  border-radius: 9px;
-  padding: 5px;
-  font-size: .72rem;
+  border-radius: 6px;
+  padding: 4px;
+  font-size: 0.65rem;
+  font-weight: 620;
   text-transform: uppercase;
+  line-height: 1.1;
 }
-.date-tile strong { display: block; font-size: 1.1rem; }
+.date-tile strong { display: block; font-size: 0.96rem; color: var(--accent); font-variant-numeric: tabular-nums; }
 @media (max-width: 1180px) {
   .holiday-layout { grid-template-columns: minmax(0, 1fr); }
   .holiday-side { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
@@ -116,14 +124,14 @@
   .holiday-layout, .holiday-side { gap: 12px; }
   .month-panel.panel { padding: 12px; }
   .month-controls { gap: 2px; }
-  .month-controls h2 { font-size: 1rem; }
-  .month-controls button { padding: 6px; min-width: 36px; }
-  .month-grid > button { height: 48px; }
-  .month-grid button span { left: calc(50% - 13px); }
+  .month-controls h2 { font-size: 0.95rem; }
+  .month-controls button { padding: 5px; min-width: 36px; min-height: 36px; }
+  .month-grid > button { height: 46px; }
+  .month-grid button span { left: calc(50% - 12px); }
   .month-grid small {
     margin: 0;
     position: absolute;
-    bottom: 6px;
+    bottom: 5px;
     left: calc(50% - 3px);
     width: 6px;
     height: 6px;
@@ -131,5 +139,5 @@
     border-radius: 50%;
     font-size: 0;
   }
-  .month-key { font-size: .74rem; gap: 8px; }
+  .month-key { font-size: 0.74rem; gap: 8px; }
 }

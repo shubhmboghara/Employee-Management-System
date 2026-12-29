@@ -59,13 +59,18 @@ function OfficeHours({ settings, run }) {
   )
 }
 export default function Settings({ user, settings, run }) {
+  const canEditSettings = can(user, "settings")
   const details = {
-    Company: settings.company,
     Access: user.isSuperAdmin ? "Super Admin" : "Admin",
     Modules: user.isSuperAdmin ? "Full access" : user.permissions?.length || "None",
-    "Office hours": settings.startTime + " – " + settings.endTime + " IST",
-    "Weekly days off": settings.weeklyOff.split(",").map(day => WEEKDAYS[day]).join(", "),
-    "Leave policy": settings.leavePolicy,
+    ...(canEditSettings
+      ? {}
+      : {
+          Company: settings.company,
+          "Office hours": settings.startTime + " – " + settings.endTime + " IST",
+          "Weekly days off": settings.weeklyOff.split(",").map((day) => WEEKDAYS[day]).join(", "),
+          "Leave policy": settings.leavePolicy,
+        }),
   }
   return (
     <div className="settings-page">

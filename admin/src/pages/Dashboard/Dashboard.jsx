@@ -14,17 +14,40 @@ import {
   AreaChart,
   Area,
 } from "recharts"
-import { FiPlus, FiUsers, FiClock, FiCalendar, FiCheckSquare, FiArrowUpRight } from "react-icons/fi"
+import {
+  FiPlus,
+  FiUsers,
+  FiClock,
+  FiCalendar,
+  FiCheckSquare,
+  FiArrowUpRight,
+  FiBarChart2,
+} from "react-icons/fi"
 import { summary } from "../../utils/dashboard"
 import { attendanceRows, time, hours } from "../../utils/attendance"
-import { inr, person, badge, formatDate, formatMonth, formatDateTime } from "../../components/Table/Table"
+import {
+  inr,
+  person,
+  badge,
+  formatDate,
+  formatMonth,
+  formatDateTime,
+} from "../../components/Table/Table"
 import { employeeForm } from "../Employees/Employees"
 import { applyLeave } from "../Leaves/Leaves"
 import { Punch } from "../Attendance/Attendance"
 import { downloadSlip } from "../../api/salaryApi"
 import { can } from "../../utils/rbac"
-const colors = ["#7164ed", "#45bba9", "#ffaf70", "#89afff", "#d395d8", "#929bb0"]
-// Keep the popover mounted while the pointer crosses the gap from the chart.
+
+// Synchronized semantic colors matching /attendance calendar & badges
+const colors = ["#5b46d9", "#117a5f", "#b8620a", "#3570c4", "#7c3aed", "#646c80"]
+const attendanceColors = {
+  Present: "#117a5f",
+  Leave: "#5b46d9",
+  Absent: "#c4314c",
+  Pending: "#646c80",
+}
+
 function useChartDetails(onSelect) {
   const container = useRef(null)
   const [tip, setTip] = useState(null)
@@ -34,13 +57,19 @@ function useChartDetails(onSelect) {
     const rect = container.current.getBoundingClientRect()
     const above = event.clientY > window.innerHeight / 2
     const x = Math.min(Math.max(event.clientX, 120), window.innerWidth - 120)
-    setTip((prev) => prev?.item.name === item.name ? prev : {
-      item,
-      style: {
-        left: x - rect.left,
-        ...(above ? { bottom: rect.bottom - event.clientY + 1 } : { top: event.clientY - rect.top + 1 }),
-      },
-    })
+    setTip((prev) =>
+      prev?.item.name === item.name
+        ? prev
+        : {
+            item,
+            style: {
+              left: x - rect.left,
+              ...(above
+                ? { bottom: rect.bottom - event.clientY + 6 }
+                : { top: event.clientY - rect.top + 6 }),
+            },
+          },
+    )
   }
   function render(content) {
     if (!tip) return null
@@ -56,16 +85,19 @@ function useChartDetails(onSelect) {
         }}
       >
         {content(tip.item)}
-        {onSelect && <span className="chart-tooltip-hint block">Click for details →</span>}
+        {onSelect && <span className="chart-tooltip-hint block">View details →</span>}
       </button>
     )
   }
   return {
-    show, render,
+    show,
+    render,
     containerProps: {
       ref: container,
       onMouseLeave: close,
-      onKeyDown: (event) => { if (event.key === "Escape") close() },
+      onKeyDown: (event) => {
+        if (event.key === "Escape") close()
+      },
     },
     select: (item) => {
       close()
@@ -78,11 +110,11 @@ function ChartTooltip({ row, weekly }) {
   const items = weekly
     ? ["Present", "Leave", "Absent", "Pending"]
         .filter((key) => key !== "Pending" || row[key] > 0)
-        .map((key, i) => ({
+        .map((key) => ({
           key,
           label: key === "Pending" ? "Not checked in" : key,
           value: row[key] ?? 0,
-          color: key === "Pending" ? "#929bb0" : colors[i],
+          color: attendanceColors[key] || "#646c80",
         }))
     : [
         {
@@ -94,7 +126,9 @@ function ChartTooltip({ row, weekly }) {
       ]
   return (
     <>
-      <span className="chart-tooltip-title block">{weekly ? row.fullDate || row.name : row.fullMonth || row.name}</span>
+      <span className="chart-tooltip-title block">
+        {weekly ? row.fullDate || row.name : row.fullMonth || row.name}
+      </span>
       {items.map((item) => (
         <span className="chart-tooltip-row" key={item.key}>
           <span className="chart-tooltip-label">
@@ -107,6 +141,7 @@ function ChartTooltip({ row, weekly }) {
     </>
   )
 }
+
 function PieTooltip({ item, total }) {
   const pct = total ? Math.round((item.value / total) * 100) : 0
   return (
@@ -124,6 +159,7 @@ function PieTooltip({ item, total }) {
     </>
   )
 }
+
 function Clock() {
   const [date, set] = useState(new Date())
   useEffect(() => {
@@ -131,27 +167,28 @@ function Clock() {
     return () => clearInterval(timer)
   }, [])
   return (
-    <div>
+    <p>
       {date.toLocaleString("en-IN", {
         timeZone: "Asia/Kolkata",
-        weekday: "long",
+        weekday: "short",
         day: "numeric",
-        month: "long",
+        month: "short",
         year: "numeric",
         hour: "numeric",
         minute: "2-digit",
       })}{" "}
       IST
-    </div>
+    </p>
   )
 }
+
 function Metric({ title, value, caption, Icon, to }) {
   return (
-    <Link to={to} className="panel interactive-card metric">
+    <Link to={to} className="metric interactive-card">
       <div className="row">
         {title}
         <span>
-          <Icon />
+          <Icon aria-hidden="true" />
         </span>
       </div>
       <strong>{value}</strong>
@@ -159,98 +196,87 @@ function Metric({ title, value, caption, Icon, to }) {
     </Link>
   )
 }
-function List({ title, to, rows, render }) {
-  return (
-    <section className="panel">
-      <div className="row mb-3">
-        <h2>{title}</h2>
-        {to && (
-          <Link to={to} aria-label={"View " + title}>
-            <FiArrowUpRight />
-          </Link>
-        )}
-      </div>
-      {!rows.length && <p>Nothing here yet</p>}
-      {rows.slice(0, 4).map((r, i) => (
-        <div className="item row" key={i}>
-          {render(r)}
-        </div>
-      ))}
-    </section>
-  )
-}
+
 function Breakdown({ title, data, onSelect }) {
   const total = data.reduce((sum, row) => sum + row.value, 0)
+  const taskColors = ["#b8620a", "#5b46d9", "#117a5f"]
+  const attColors = ["#117a5f", "#b8620a", "#3570c4", "#c4314c", "#5b46d9"]
   return (
-    <section className="panel">
+    <section className="panel flex flex-col justify-between">
       <div className="row">
         <div>
           <h2>{title}</h2>
-          {onSelect && <p className="chart-hint">Click any status to view items</p>}
+          {onSelect && <p className="chart-hint">Select a status to inspect tasks</p>}
         </div>
-        <p>{total} total</p>
+        <span className="text-xs font-medium text-[var(--muted)] tabular-nums">{total} total</span>
       </div>
-      {data.map(({ name, value }, index) => {
-        const pct = total ? Math.round((value / total) * 100) : 0
-        const barColor =
-          title === "Task status"
-            ? [colors[2], colors[0], colors[1]][index]
-            : [colors[1], colors[2], colors[3], "#eb8793", colors[0]][index]
-        const inner = (
-          <>
-            <div className="row">
-              <span>{name}</span>
-              <span>
-                <b>{value}</b>
-                <span className="progress-pct">{pct}%</span>
-              </span>
+      <div className="my-auto pt-2">
+        {data.map(({ name, value }, index) => {
+          const pct = total ? Math.round((value / total) * 100) : 0
+          const barColor =
+            title === "Task status" ? taskColors[index] : attColors[index]
+          const inner = (
+            <>
+              <div className="row">
+                <span>{name}</span>
+                <span>
+                  <b>{value}</b>
+                  <span className="progress-pct">{pct}%</span>
+                </span>
+              </div>
+              <div className="track">
+                <div
+                  style={{
+                    width: (total ? (value / total) * 100 : 0) + "%",
+                    background: barColor,
+                  }}
+                />
+              </div>
+            </>
+          )
+          return onSelect ? (
+            <button
+              type="button"
+              className="progress-btn"
+              key={name}
+              onClick={() => onSelect({ name, value, pct })}
+            >
+              {inner}
+            </button>
+          ) : (
+            <div className="progress-row" key={name}>
+              {inner}
             </div>
-            <div className="track">
-              <div style={{ width: (total ? (value / total) * 100 : 0) + "%", background: barColor }} />
-            </div>
-          </>
-        )
-        return onSelect ? (
-          <button
-            type="button"
-            className="progress-btn"
-            key={name}
-            onClick={() => onSelect({ name, value, pct })}
-          >
-            {inner}
-          </button>
-        ) : (
-          <div className="progress-row" key={name}>
-            {inner}
-          </div>
-        )
-      })}
+          )
+        })}
+      </div>
     </section>
   )
 }
+
 function Ring({ data, title, onSelect }) {
   const total = data.reduce((a, b) => a + b.value, 0)
   const details = useChartDetails(onSelect)
   const chartData = data.map((r, i) => ({ ...r, fill: colors[i % 6] }))
   return (
-    <section className="panel chart-panel">
+    <section className="panel chart-panel flex flex-col">
       <div className="row">
         <div>
           <h2>{title}</h2>
-          {onSelect && <p className="chart-hint">Hover or click any department for members</p>}
+          {onSelect && <p className="chart-hint">Click a department for members</p>}
         </div>
       </div>
-      <div className="distribution">
-        <div className="relative" {...details.containerProps} style={{ width: 176, height: 180 }}>
-          <PieChart width={176} height={180}>
+      <div className="distribution my-auto">
+        <div className="relative" {...details.containerProps} style={{ width: 158, height: 158 }}>
+          <PieChart width={158} height={158}>
             <Pie
               data={chartData}
               dataKey="value"
               nameKey="name"
-              innerRadius={56}
-              outerRadius={78}
+              innerRadius={50}
+              outerRadius={70}
               paddingAngle={2}
-              cornerRadius={4}
+              cornerRadius={3}
               stroke="none"
               isAnimationActive={false}
               style={{ cursor: onSelect ? "pointer" : "default" }}
@@ -277,7 +303,7 @@ function Ring({ data, title, onSelect }) {
                 onClick={() => onSelect?.(r)}
               >
                 <p>
-                  <i style={{ background: r.fill }} />
+                  <i aria-hidden="true" style={{ background: r.fill }} />
                   {r.name}
                 </p>
                 <span className="chart-legend-meta">
@@ -292,6 +318,7 @@ function Ring({ data, title, onSelect }) {
     </section>
   )
 }
+
 function Trends({ weekly, monthly, onSelect }) {
   const Chart = weekly ? BarChart : AreaChart
   const data = weekly || monthly
@@ -299,43 +326,44 @@ function Trends({ weekly, monthly, onSelect }) {
   const chartItem = (state) => {
     if (!state) return
     const idx = Number(state.activeTooltipIndex ?? state.activeIndex)
-    const item =
+    return (
       (Number.isInteger(idx) && idx >= 0 && idx < data.length ? data[idx] : null) ||
       data.find((d) => d.name === state.activeLabel)
-    return item
+    )
   }
   return (
-    <section className="panel chart-panel">
+    <section className="panel chart-panel flex flex-col">
       <div className="row flex-wrap">
         <div>
           <h2>{weekly ? "Weekly attendance" : "Salary expenses"}</h2>
           {onSelect && (
             <p className="chart-hint">
-              {weekly ? "Hover or click any day for attendance list" : "Hover or click any month for payroll breakdown"}
+              {weekly ? "Click any day to inspect attendance" : "Last 6 months · INR"}
             </p>
           )}
         </div>
-        <p className="legend">
-          {weekly
-            ? ["Present", "Leave", "Absent"].map((k, i) => (
-                <span key={k}>
-                  <i style={{ background: colors[i] }} />
-                  {k}{" "}
-                </span>
-              ))
-            : "Last 6 months · INR"}
-        </p>
+        {weekly ? (
+          <p className="legend">
+            {["Present", "Leave", "Absent"].map((k) => (
+              <span key={k}>
+                <i aria-hidden="true" style={{ background: attendanceColors[k] }} />
+                {k}
+              </span>
+            ))}
+          </p>
+        ) : (
+          monthly && (
+            <Link className="payroll" to="/salary">
+              {inr(monthly[5].Payroll)} <span>this month</span>
+            </Link>
+          )
+        )}
       </div>
-      {monthly && (
-        <Link className="payroll" to="/salary">
-          {inr(monthly[5].Payroll)} <span>This month</span>
-        </Link>
-      )}
-      <div {...details.containerProps} className={weekly ? "relative h-52 mt-5" : "relative h-44 mt-3"}>
+      <div {...details.containerProps} className={weekly ? "relative h-48 mt-3" : "relative h-44 mt-3"}>
         <ResponsiveContainer width="100%" height="100%">
           <Chart
             data={data}
-            margin={{ left: 0, right: 12, top: 10, bottom: 0 }}
+            margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
             onMouseMove={(state, event) => details.show(chartItem(state), event)}
             onClick={(state) => {
               const item = chartItem(state)
@@ -345,37 +373,46 @@ function Trends({ weekly, monthly, onSelect }) {
           >
             <defs>
               <linearGradient id="salaryFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={colors[0]} stopOpacity={0.23} />
-                <stop offset="100%" stopColor={colors[0]} stopOpacity={0.01} />
+                <stop offset="0%" stopColor={colors[0]} stopOpacity={0.16} />
+                <stop offset="100%" stopColor={colors[0]} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="var(--line)" />
-            <XAxis dataKey="name" tickFormatter={(name) => name.split(" ")[0]} tickLine={false} axisLine={false} fontSize={12} tickMargin={8} />
+            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--line)" />
+            <XAxis
+              dataKey="name"
+              tickFormatter={(name) => name.split(" ")[0]}
+              tickLine={false}
+              axisLine={false}
+              fontSize={12}
+              tickMargin={6}
+              stroke="var(--muted)"
+            />
             <YAxis
               width={weekly ? 26 : 48}
               axisLine={false}
               tickLine={false}
               allowDecimals={false}
-              fontSize={11}
+              fontSize={12}
+              stroke="var(--muted)"
               tickFormatter={(n) => (n >= 1000 ? Math.round(n / 1000) + "k" : n)}
             />
             <Tooltip
               content={() => null}
               cursor={
                 weekly
-                  ? { fill: "rgba(113, 100, 237, 0.08)", radius: 6 }
-                  : { stroke: colors[0], strokeWidth: 1.5, strokeDasharray: "4 4" }
+                  ? { fill: "rgba(91, 70, 217, 0.06)", radius: 4 }
+                  : { stroke: colors[0], strokeWidth: 1, strokeDasharray: "3 3" }
               }
             />
             {weekly ? (
-              ["Present", "Leave", "Absent"].map((key, i) => (
+              ["Present", "Leave", "Absent"].map((key) => (
                 <Bar
                   key={key}
                   dataKey={key}
-                  fill={colors[i]}
+                  fill={attendanceColors[key]}
                   stackId="attendance"
-                  radius={3}
-                  maxBarSize={32}
+                  radius={2}
+                  maxBarSize={28}
                   isAnimationActive={false}
                 />
               ))
@@ -384,10 +421,10 @@ function Trends({ weekly, monthly, onSelect }) {
                 type="monotone"
                 dataKey="Payroll"
                 stroke={colors[0]}
-                strokeWidth={2.5}
+                strokeWidth={2}
                 fill="url(#salaryFill)"
-                dot={{ r: 3.5, fill: colors[0], stroke: "var(--card)", strokeWidth: 2 }}
-                activeDot={{ r: 6, fill: colors[0], stroke: "#fff", strokeWidth: 2 }}
+                dot={{ r: 3, fill: colors[0], stroke: "var(--card)", strokeWidth: 2 }}
+                activeDot={{ r: 5, fill: colors[0], stroke: "#fff", strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             )}
@@ -397,6 +434,7 @@ function Trends({ weekly, monthly, onSelect }) {
       </div>
       {onSelect && (
         <div className="chart-chips">
+          <span className="chart-chips-label">Inspect:</span>
           {data.map((item) => (
             <button
               type="button"
@@ -412,12 +450,40 @@ function Trends({ weekly, monthly, onSelect }) {
     </section>
   )
 }
+
+function List({ title, to, linkText = "View all", rows, emptyText = "Nothing here yet", render }) {
+  return (
+    <section className="panel dash-card">
+      <div className="row">
+        <h2>{title}</h2>
+        {to && (
+          <Link to={to}>
+            {linkText} <FiArrowUpRight aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+      {!rows.length ? (
+        <p className="dash-empty">{emptyText}</p>
+      ) : (
+        rows.slice(0, 4).map((r, i) => (
+          <div className="item row" key={r._id || i}>
+            {render(r)}
+          </div>
+        ))
+      )}
+    </section>
+  )
+}
+
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`
+
 export default function Dashboard(props) {
   const {
     admin,
     user,
     employees = [],
     departments = [],
+    requests = [],
     today,
     edit,
     holidays,
@@ -435,27 +501,67 @@ export default function Dashboard(props) {
   const canSal = can(user, "salary")
   const canTask = can(user, "tasks")
   const canNotice = can(user, "notices")
+  const canReports = can(user, "reports")
+
+  const upcomingRows = holidays.filter((h) => h.date >= today)
   const upcoming = (
     <List
       title="Upcoming holidays"
       to={!admin || canNotice ? "/holidays" : ""}
-      rows={holidays.filter((h) => h.date >= today)}
-      render={(r) => (
-        <>
-          {r.title}
-          <p>{formatDate(r.date)}</p>
-        </>
-      )}
+      linkText="Calendar"
+      rows={upcomingRows}
+      emptyText="No upcoming holidays"
+      render={(r) => {
+        const d = new Date(r.date + "T00:00:00Z")
+        return (
+          <div className="flex items-center gap-3 w-full">
+            <div className="dash-holiday-tile" aria-hidden="true">
+              <span>{d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}</span>
+              <strong>{r.date.slice(-2)}</strong>
+            </div>
+            <div className="min-w-0">
+              <div className="item-title truncate">{r.title}</div>
+              <div className="item-sub">{formatDate(r.date)}</div>
+            </div>
+          </div>
+        )
+      }}
     />
   )
+
+  const pendingApprovals = [
+    ...(canLeave
+      ? pending.map((r) => ({
+          _id: "lv-" + r._id,
+          to: "/leaves",
+          title: r.employee?.name || "Employee",
+          sub: `${r.type} · ${r.days}d · ${formatDate(r.start)}`,
+          tag: "Leave",
+        }))
+      : []),
+    ...(canEmp
+      ? requests
+          .filter((r) => r.status === "Pending")
+          .map((r) => ({
+            _id: "rq-" + r._id,
+            to: "/requests",
+            title: r.employee?.name || "Employee",
+            sub: `${r.kind} · ${formatDate(r.date)}`,
+            tag: "Request",
+          }))
+      : []),
+  ]
+
   const activities = [
     ...(canTask ? tasks : []),
     ...(canSal ? salary : []),
     ...(canLeave ? props.leaves : []),
     ...(canNotice ? announcements : []),
     ...(canEmp ? employees : []),
-  ].sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))
+  ].sort((a, b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || ""))
+
   const month = admin ? [] : attendanceRows(props, today.slice(0, 7) + "-01", today)
+
   const openDay = (day) => {
     if (!day?.date) return
     const rows = attendanceRows(props, day.date, day.date).sort((a, b) =>
@@ -495,7 +601,9 @@ export default function Dashboard(props) {
                   {r.checkIn && (
                     <p>
                       {time(r.checkIn)} – {r.checkOut ? time(r.checkOut) : "Open"}
-                      {hours(r) === "Missing checkout" ? " · Missing checkout" : " · " + hours(r) + "h"}
+                      {hours(r) === "Missing checkout"
+                        ? " · Missing checkout"
+                        : " · " + hours(r) + "h"}
                     </p>
                   )}
                 </div>
@@ -503,15 +611,16 @@ export default function Dashboard(props) {
             ))}
           </div>
           <div className="detail-footer">
-            <p>{rows.length} record(s)</p>
+            <p>{plural(rows.length, "record")}</p>
             <Link to="/attendance" className="btn-outline" onClick={() => edit(null)}>
-              Open attendance <FiArrowUpRight />
+              Open attendance <FiArrowUpRight aria-hidden="true" />
             </Link>
           </div>
         </>
       ),
     })
   }
+
   const openDepartment = (dept) => {
     if (!dept?.name) return
     const members = employees.filter((e) =>
@@ -549,10 +658,10 @@ export default function Dashboard(props) {
             ))}
           </div>
           <div className="detail-footer">
-            <p>{members.length} member(s)</p>
+            <p>{plural(members.length, "member")}</p>
             {canEmp && (
               <Link to="/employees" className="btn-outline" onClick={() => edit(null)}>
-                Open employees <FiArrowUpRight />
+                Open employees <FiArrowUpRight aria-hidden="true" />
               </Link>
             )}
           </div>
@@ -560,6 +669,7 @@ export default function Dashboard(props) {
       ),
     })
   }
+
   const openMonth = (item) => {
     if (!item?.month) return
     const rows = salary
@@ -606,15 +716,16 @@ export default function Dashboard(props) {
             ))}
           </div>
           <div className="detail-footer">
-            <p>{rows.length} payslip(s)</p>
+            <p>{plural(rows.length, "payslip")}</p>
             <Link to="/salary" className="btn-outline" onClick={() => edit(null)}>
-              Open salary <FiArrowUpRight />
+              Open salary <FiArrowUpRight aria-hidden="true" />
             </Link>
           </div>
         </>
       ),
     })
   }
+
   const openTaskStage = (stage) => {
     const rows = tasks.filter((t) => t.status === stage.name)
     edit({
@@ -646,15 +757,16 @@ export default function Dashboard(props) {
             ))}
           </div>
           <div className="detail-footer">
-            <p>{rows.length} task(s)</p>
+            <p>{plural(rows.length, "task")}</p>
             <Link to="/tasks" className="btn-outline" onClick={() => edit(null)}>
-              Open tasks <FiArrowUpRight />
+              Open tasks <FiArrowUpRight aria-hidden="true" />
             </Link>
           </div>
         </>
       ),
     })
   }
+
   return (
     <>
       <section className="overview">
@@ -663,11 +775,18 @@ export default function Dashboard(props) {
           <Clock />
         </div>
         {admin ? (
-          canEmp && (
-            <button className="primary" onClick={() => employeeForm(props)}>
-              <FiPlus /> Add employee
-            </button>
-          )
+          <div className="overview-actions">
+            {canReports && (
+              <Link to="/reports" className="btn-outline">
+                <FiBarChart2 aria-hidden="true" /> Reports
+              </Link>
+            )}
+            {canEmp && (
+              <button type="button" className="primary" onClick={() => employeeForm(props)}>
+                <FiPlus aria-hidden="true" /> Add employee
+              </button>
+            )}
+          </div>
         ) : (
           <div>
             {user.employeeId} · {user.designation?.name} · {user.department?.name}
@@ -686,7 +805,7 @@ export default function Dashboard(props) {
                   employees.filter((e) => e.active).length +
                   " active · " +
                   departments.length +
-                  " departments"
+                  " depts"
                 }
                 to="/employees"
               />
@@ -698,8 +817,8 @@ export default function Dashboard(props) {
                 value={current.Present}
                 caption={
                   current.Pending
-                    ? current.Pending + " not checked in · " + current.Leave + " on leave"
-                    : current.Absent + " absent · " + current.Leave + " on leave"
+                    ? current.Pending + " not checked in · " + current.Leave + " leave"
+                    : current.Absent + " absent · " + current.Leave + " leave"
                 }
                 to="/attendance"
               />
@@ -709,7 +828,7 @@ export default function Dashboard(props) {
                 title="Leave requests"
                 Icon={FiCalendar}
                 value={pending.length}
-                caption="Awaiting approval"
+                caption={pending.length ? "Awaiting approval" : "All reviewed"}
                 to="/leaves"
               />
             )}
@@ -718,7 +837,7 @@ export default function Dashboard(props) {
                 title="Pending tasks"
                 Icon={FiCheckSquare}
                 value={stages[0].value}
-                caption={stages[2].value + " completed"}
+                caption={stages[1].value + " active · " + stages[2].value + " done"}
                 to="/tasks"
               />
             )}
@@ -738,93 +857,73 @@ export default function Dashboard(props) {
               {canTask && <Breakdown title="Task status" data={stages} onSelect={openTaskStage} />}
             </div>
           )}
-          <div className="pairs">
-            {canEmp && (
+          <div className="dash-feed">
+            {(canLeave || canEmp) && (
               <List
-                title="Recent employees"
-                to="/employees"
-                rows={employees}
+                title="Pending approvals"
+                to={canLeave ? "/leaves" : "/requests"}
+                rows={pendingApprovals}
+                emptyText="No pending approvals"
                 render={(r) => (
-                  <>
-                    {person(r)}
-                    <p>{r.department?.name}</p>
-                  </>
-                )}
-              />
-            )}
-            {canLeave && (
-              <List
-                title="Pending leave requests"
-                to="/leaves"
-                rows={pending}
-                render={(r) => (
-                  <>
-                    {person(r.employee)}
-                    <p>
-                      {r.type} · {r.days}d
-                    </p>
-                  </>
-                )}
-              />
-            )}
-            {upcoming}
-            {activities.length > 0 && (
-              <List
-                title="Recent activity"
-                to={
-                  activities[0].deadline
-                    ? "/tasks"
-                    : activities[0].type
-                      ? "/leaves"
-                      : activities[0].month
-                        ? "/salary"
-                        : activities[0].employeeId
-                          ? "/employees"
-                          : canNotice
-                            ? "/announcements"
-                            : "/"
-                }
-                rows={activities}
-                render={(r) => (
-                  <Link
-                    to={
-                      r.deadline
-                        ? "/tasks"
-                        : r.type
-                          ? "/leaves"
-                          : r.month
-                            ? "/salary"
-                            : r.employeeId
-                              ? "/employees"
-                              : "/announcements"
-                    }
-                    className="w-full justify-between"
-                  >
-                    <span className="text-left">
-                      {r.title ||
-                        (r.type
-                          ? r.type + (r.employee?.name ? " · " + r.employee.name : "")
-                          : (r.month ? "Salary · " + formatMonth(r.month) + " · " : "Employee · ") +
-                            r.name)}
-                      <p>{formatDateTime(r.updatedAt || r.createdAt)}</p>
-                    </span>
-                    <p>{r.status || (r.employeeId ? "Updated" : "Published")}</p>
+                  <Link to={r.to} className="item-link">
+                    <div className="min-w-0">
+                      <div className="item-title truncate">{r.title}</div>
+                      <div className="item-sub truncate">{r.sub}</div>
+                    </div>
+                    {badge(r.tag)}
                   </Link>
                 )}
               />
             )}
+            {activities.length > 0 && (
+              <List
+                title="Recent activity"
+                rows={activities}
+                render={(r) => {
+                  const target = r.deadline
+                    ? "/tasks"
+                    : r.type
+                      ? "/leaves"
+                      : r.month
+                        ? "/salary"
+                        : r.employeeId
+                          ? "/employees"
+                          : "/announcements"
+                  const titleText =
+                    r.title ||
+                    (r.type
+                      ? `${r.type} · ${r.employee?.name || "Employee"}`
+                      : r.month
+                        ? `Payroll · ${formatMonth(r.month)}`
+                        : r.name)
+                  const statusText = r.status || (r.employeeId ? "Profile" : "Published")
+                  return (
+                    <Link to={target} className="item-link">
+                      <div className="min-w-0">
+                        <div className="item-title truncate">{titleText}</div>
+                        <div className="item-sub">{formatDateTime(r.updatedAt || r.createdAt)}</div>
+                      </div>
+                      {badge(statusText)}
+                    </Link>
+                  )
+                }}
+              />
+            )}
+            {upcoming}
           </div>
         </>
       ) : (
         <>
           <div className="tools">
-            <button className="primary" onClick={() => applyLeave(props)}>
+            <button type="button" className="primary" onClick={() => applyLeave(props)}>
               Apply leave
             </button>
             <Link to="/attendance">View attendance</Link>
             <Link to="/tasks">View tasks</Link>
             {recent && (
-              <button onClick={() => downloadSlip(recent, notify)}>Download salary slip</button>
+              <button type="button" onClick={() => downloadSlip(recent, notify)}>
+                Download salary slip
+              </button>
             )}
           </div>
           <div className="pairs">
