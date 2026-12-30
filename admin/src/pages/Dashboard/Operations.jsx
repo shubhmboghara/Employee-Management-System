@@ -54,7 +54,6 @@ export default function Operations(props) {
             <Icon aria-hidden="true" />
             <span>{label}</span>
             <strong>{count}</strong>
-            <FiArrowUpRight aria-hidden="true" />
           </Link>
         ))}
         {!priorities.length && <p><FiCheckCircle />No outstanding items</p>}

@@ -830,14 +830,6 @@
   }
 }
 @layer base {
-  .nav-section {
-    margin: 16px 12px 6px;
-    font-size: 0.67rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: #a1a1aa;
-  }
   @media (min-width: 1024px) {
     aside .brand { margin-bottom: 12px; }
   }
@@ -1802,11 +1794,29 @@ dl dd {
   border-bottom: 1px solid var(--line);
 }
 #navigation .brand { margin: 0; }
-#navigation .nav-section {
-  margin-inline: 10px;
-  letter-spacing: 0.08em;
-  font-weight: 600;
+#navigation .menu-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 36px;
+  padding-block: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
 }
+#navigation .menu-toggle svg { width: 18px; height: 18px; flex: none; }
+#navigation .menu-toggle svg:last-child { width: 14px; margin-left: auto; }
+#navigation .menu-toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+#navigation .menu-toggle:is([aria-expanded=true], [data-current=true], :hover) {
+  background: #1c1c1c;
+  color: white;
+}
+#navigation .sidebar-menu > * + * { margin-top: 5px; }
+#navigation .menu-children { margin: 4px 0 8px 9px; }
+#navigation .menu-children a { font-size: 13px; gap: 7px; padding-inline: 8px 2px; }
+#navigation .menu-children svg { width: 16px; height: 16px; }
+#navigation .menu-toggle,
 #navigation a,
 #navigation > button {
   padding-inline: 10px;
@@ -1875,7 +1885,6 @@ dl dd {
 .priority-list svg:first-child { color: var(--brand); font-size: 18px; flex-shrink: 0; }
 .priority-list .urgent svg:first-child, .priority-list .urgent strong { color: #ba3248; }
 .priority-list .review svg:first-child { color: #b15b07; }
-.priority-list svg:last-child { color: var(--muted); }
 .priority-list a:hover { background: var(--soft); border-color: var(--brand); }
 .priority-footer { border-top: 1px solid var(--line); padding-top: 9px; font-size: .86rem; }
 .priority-footer a { float: right; }

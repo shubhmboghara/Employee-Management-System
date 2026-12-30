@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react"
-import { NavLink } from "react-router-dom"
-import { FiLogOut, FiX } from "react-icons/fi"
+import { useEffect, useRef, useState } from "react"
+import { NavLink, useLocation } from "react-router-dom"
+import { FiLogOut, FiX, FiChevronDown, FiCalendar, FiUsers, FiPieChart, FiBriefcase, FiSettings } from "react-icons/fi"
 export const Brand = () => (
   <div className="brand">
     <span className="logo">
@@ -48,6 +48,60 @@ const sections = {
   "/settings": "Administration",
 }
 
+const groupIcons = {
+  "Daily work": FiCalendar,
+  People: FiUsers,
+  "Payroll & reports": FiPieChart,
+  Company: FiBriefcase,
+  Administration: FiSettings,
+}
+
+function Menu({ links, close }) {
+  const { pathname } = useLocation()
+  const active = sections[pathname]
+  const [expanded, setExpanded] = useState(active)
+  useEffect(() => setExpanded(sections[pathname]), [pathname])
+
+  const groups = new Map()
+  for (const link of links) {
+    const name = sections[link[0]] || link[0]
+    if (!groups.has(name)) groups.set(name, [])
+    groups.get(name).push(link)
+  }
+
+  const renderLink = ([path, name, Icon]) => (
+    <NavLink key={path} to={path} onClick={close}>
+      <Icon aria-hidden="true" />
+      {name}
+    </NavLink>
+  )
+
+  return (
+    <div className="sidebar-menu">
+      {[...groups].map(([name, items]) => {
+        if (items.length === 1) return renderLink(items[0])
+        const Icon = groupIcons[name]
+        const shown = expanded === name
+        const id = "menu-" + items[0][0].slice(1)
+        return (
+          <div key={name}>
+            <button type="button" className="menu-toggle" aria-expanded={shown}
+              aria-controls={id} data-current={active === name}
+              onClick={() => setExpanded(shown ? null : name)}>
+              <Icon aria-hidden="true" />
+              {name}
+              <FiChevronDown aria-hidden="true" />
+            </button>
+            <div id={id} className="menu-children" hidden={!shown}>
+              {items.map(renderLink)}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function Sidebar({ links, open, close, logout }) {
   const drawer = useRef(null)
   useEffect(() => {
@@ -64,7 +118,7 @@ export default function Sidebar({ links, open, close, logout }) {
     if (!open) return
     if (event.key === "Escape") close()
     if (event.key !== "Tab") return
-    const controls = drawer.current.querySelectorAll("button, a")
+    const controls = drawer.current.querySelectorAll("button, a:not([hidden] a)")
     const first = controls[0]
     const last = controls[controls.length - 1]
     if (event.shiftKey ? event.target === first : event.target === last) {
@@ -86,19 +140,7 @@ export default function Sidebar({ links, open, close, logout }) {
           </button>
         </div>
 
-        <div className="sidebar-menu">
-          {links.map(([path, name, Icon], index) => (
-            <div key={path}>
-              {sections[path] && sections[path] !== sections[links[index - 1]?.[0]] && (
-                <div className="nav-section">{sections[path]}</div>
-              )}
-              <NavLink to={path} onClick={close}>
-                <Icon />
-                {name}
-              </NavLink>
-            </div>
-          ))}
-        </div>
+        <Menu links={links} close={close} />
         <button onClick={() => { close(); logout() }}>
           <FiLogOut />
           Logout
