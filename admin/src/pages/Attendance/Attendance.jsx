@@ -1,3 +1,4 @@
+import { attendanceColors as colors } from "../../config/attendanceColors"
 import { useLocation } from "react-router-dom"
 import { useState } from "react"
 import { attendance, punch } from "../../api/attendanceApi"
@@ -61,11 +62,6 @@ export function Punch(props) {
     </div>
   )
 }
-const colors = {
-  Present: "#16876a", Late: "#ce770b", Absent: "#db425e", "Half Day": "#3576c5",
-  "On Leave": "#7660d7", Holiday: "#0b91a5", "Weekly Off": "#929aab", "Not Checked In": "#52566a",
-}
-
 function Marker({ status }) {
   return <span aria-hidden="true" className="day-mark" style={{ backgroundColor: colors[status] }} />
 }

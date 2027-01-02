@@ -1,3 +1,4 @@
+import { attendanceColors } from "../../config/attendanceColors"
 import Operations from "./Operations"
 import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
@@ -23,6 +24,12 @@ import { applyLeave } from "../Leaves/Leaves"
 import { Punch } from "../Attendance/Attendance"
 import { downloadSlip } from "../../api/salaryApi"
 import { can } from "../../utils/rbac"
+const weeklyColors = {
+  Present: attendanceColors.Present,
+  Leave: attendanceColors["On Leave"],
+  Absent: attendanceColors.Absent,
+  Pending: attendanceColors["Not Checked In"],
+}
 const colors = ["#7164ed", "#45bba9", "#ffaf70", "#89afff", "#d395d8", "#929bb0"]
 // Keep the popover mounted while the pointer crosses the gap from the chart.
 function useChartDetails(onSelect) {
@@ -78,11 +85,11 @@ function ChartTooltip({ row, weekly }) {
   const items = weekly
     ? ["Present", "Leave", "Absent", "Pending"]
         .filter((key) => key !== "Pending" || row[key] > 0)
-        .map((key, i) => ({
+        .map(key => ({
           key,
           label: key === "Pending" ? "Not checked in" : key,
           value: row[key] ?? 0,
-          color: key === "Pending" ? "#929bb0" : colors[i],
+          color: weeklyColors[key],
         }))
     : [
         {
@@ -317,9 +324,9 @@ function Trends({ weekly, monthly, onSelect }) {
         </div>
         <p className="legend">
           {weekly
-            ? ["Present", "Leave", "Absent"].map((k, i) => (
+            ? ["Present", "Leave", "Absent"].map(k => (
                 <span key={k}>
-                  <i style={{ background: colors[i] }} />
+                  <i style={{ background: weeklyColors[k] }} />
                   {k}{" "}
                 </span>
               ))
@@ -368,11 +375,11 @@ function Trends({ weekly, monthly, onSelect }) {
               }
             />
             {weekly ? (
-              ["Present", "Leave", "Absent"].map((key, i) => (
+              ["Present", "Leave", "Absent"].map(key => (
                 <Bar
                   key={key}
                   dataKey={key}
-                  fill={colors[i]}
+                  fill={weeklyColors[key]}
                   stackId="attendance"
                   radius={3}
                   maxBarSize={32}

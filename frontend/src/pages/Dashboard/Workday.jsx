@@ -1,12 +1,11 @@
+import { attendanceColors } from "../../config/attendanceColors"
 import { Link } from "react-router-dom"
 import { FiArrowUpRight, FiCheckSquare, FiClock, FiInbox, FiPieChart, FiSun } from "react-icons/fi"
 import { badge, formatDate, formatMonth } from "../../components/Table/Table"
 import { Punch } from "../Attendance/Attendance"
 
-const statuses = [
-  ["Present", "#6656df"], ["Late", "#e68b31"], ["Half Day", "#438bc9"],
-  ["Absent", "#d95371"], ["On Leave", "#1b9f87"],
-]
+const statuses = ["Present", "Late", "Half Day", "Absent", "On Leave"]
+  .map(status => [status, attendanceColors[status]])
 
 function worked(rows) {
   const ms = rows.reduce((sum, r) => r.checkIn && r.checkOut

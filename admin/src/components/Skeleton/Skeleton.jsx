@@ -99,9 +99,11 @@ function Dashboard({ admin }) {
         </div>
         <div className="charts"><Panel /><Panel /></div>
       </> : <>
-        <div className="grid gap-4 min-[700px]:grid-cols-2">
+        <div className="grid gap-4 min-[900px]:grid-cols-2">
           <Panel><Block size="h-8 w-1/3" /><Block size="w-3/4" /></Panel>
-          <Panel><Block size="h-20" /></Panel>
+          <Panel><div className="grid grid-cols-3 gap-2">
+            {repeat(3, i => <Block key={i} size="h-20" />)}
+          </div></Panel>
           <Ring />
           <div className="grid gap-4"><Panel><Rows count={3} icon /></Panel><Panel><Rows count={1} /></Panel></div>
         </div>
@@ -114,7 +116,17 @@ function Dashboard({ admin }) {
 function Layout({ path, admin }) {
   switch (path) {
     case "/attendance":
-      return <>{admin ? <Tools /> : <Panel><Rows count={1} /></Panel>}<Calendar /></>
+      return <>
+        {admin ? <div className="flex flex-wrap justify-between gap-3">
+          <Block size="w-44 h-11" /><Block size="w-40 h-11" />
+        </div> : <Panel>
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+            {repeat(3, i => <Block key={i} size="h-11" />)}
+            <Block size="h-11 col-span-3 sm:col-span-1" />
+          </div>
+        </Panel>}
+        <Calendar />
+      </>
     case "/holidays":
       return <Calendar />
     case "/announcements":
@@ -149,13 +161,14 @@ function Layout({ path, admin }) {
         <Records />
       </>
     case "/tasks":
-      return <><Tools count={3} /><Block size="h-9 max-w-md" />
+      return <><Block size="h-20 sm:h-11 sm:max-w-lg" /><Tools />
+        <Block size="h-16 sm:h-9 sm:max-w-xl" />
         <Panel><Rows icon count={3} /></Panel><Panel><Rows icon count={2} /></Panel></>
     case "/leaves":
       return <>
         <div className="leave-tools"><Block size="h-20" /><Block size="h-20" /></div>
-        {!admin && <Panel><Tools count={3} /></Panel>}
-        <Tools count={5} /><Records />
+        {!admin && <Panel><div className="grid grid-cols-3 gap-2">{repeat(3, i => <Block key={i} size="h-16" />)}</div></Panel>}
+        <Block size="h-10 w-full sm:max-w-md sm:ml-auto" /><Records />
       </>
     case "/reports":
       return <><Tools count={6} /><Records /></>
@@ -184,14 +197,20 @@ export default function Skeleton({ path = "/", admin = true, full = false }) {
   )
   if (!full) return content
   return <>
-    <aside aria-hidden="true" className="pending-sidebar">
+    <aside aria-hidden="true" className="pending-sidebar overflow-hidden">
       <Block size="w-32 h-8 mb-3 shrink-0" />
-      {(admin ? [1, 4, 4, 2, 2, 2] : [1, 4, 3, 3]).map((count, i) => (
+      {admin ? <div className="grid gap-1">
+        {repeat(6, i => <div key={i} className="flex h-9 items-center gap-3 px-2">
+          <Block size="size-4" /><Block size={i % 2 ? "w-24 h-3" : "w-20 h-3"} />
+          {i > 0 && <Block size="size-2 ml-auto" />}
+        </div>)}
+      </div> : [1, 4, 3, 3].map((count, i) => (
         <div key={i} className="flex flex-col justify-around" style={{ flex: count }}>
           {i > 0 && <Block size="w-16 h-2" />}
           {repeat(count, j => <Block key={j} size="w-3/4 h-3" />)}
         </div>
       ))}
+      <Block size="mt-auto mb-3 w-24 h-3 shrink-0" />
     </aside>
     <div className="workspace">
       <header className="row"><Block size="w-32" /><Block size="size-9 rounded-full" /></header>

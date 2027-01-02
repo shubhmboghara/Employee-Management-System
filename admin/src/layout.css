@@ -4,13 +4,14 @@
     --brand: #5c4cd9;
     --tint: #f0efff;
     --line: #e6e8ef;
-    --muted: #646c80;
+    --muted: #565f73;
     --accent: #191d31;
     --soft: #f6f7fb;
     color-scheme: light;
     font-family: "DM Sans Variable", "Segoe UI", Arial, sans-serif;
     font-size: 15px;
   }
+  input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
   body {
     color-scheme: light;
     color: #191d31;

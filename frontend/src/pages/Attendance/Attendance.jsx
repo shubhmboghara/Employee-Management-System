@@ -1,3 +1,4 @@
+import { attendanceColors as colors } from "../../config/attendanceColors"
 import { useState } from "react"
 import { punch } from "../../api/attendanceApi"
 import { attendanceRows, time, hours, officeClosure } from "../../utils/attendance"
@@ -80,11 +81,6 @@ function ShiftTimes({ entry }) {
       <div><dt>Worked</dt><dd>{duration(entry)}</dd></div>
     </dl>
   )
-}
-
-const colors = {
-  Present: "#16876a", Late: "#ce770b", Absent: "#db425e", "Half Day": "#3576c5",
-  "On Leave": "#7660d7", Holiday: "#0b91a5", "Weekly Off": "#929aab", "Not Checked In": "#52566a",
 }
 
 function Marker({ status }) {
